@@ -27,6 +27,26 @@ class PdnDocumentCodec {
     static TEMPLATE_HEIGHT = 263;
     static PIXEL_CHUNK_SIZE = 262144;
 
+    // Paint.NET's legacy UserBlendOp classes, indexed by LayerBlendMode value.
+    // BitmapLayer.OnDeserialization() takes the blend mode from this object's
+    // class and ignores LayerProperties.blendMode when both are present.
+    static BLEND_OP_CLASSES = Object.freeze([
+        "NormalBlendOp",
+        "MultiplyBlendOp",
+        "AdditiveBlendOp",
+        "ColorBurnBlendOp",
+        "ColorDodgeBlendOp",
+        "ReflectBlendOp",
+        "GlowBlendOp",
+        "OverlayBlendOp",
+        "DifferenceBlendOp",
+        "NegationBlendOp",
+        "LightenBlendOp",
+        "DarkenBlendOp",
+        "ScreenBlendOp",
+        "XorBlendOp"
+    ].map(name => "PaintDotNet.UserBlendOps+" + name));
+
     static isNativePdn(bytes) {
         return bytes.length >= this.MAGIC.length
             && this.MAGIC.every((value, index) => bytes[index] === value);
@@ -282,7 +302,7 @@ class PdnDocumentCodec {
 
     static patchLayerProperties(template, layers) {
         const encoder = new TextEncoder();
-        const replacements = [];
+        const replacements = this.createBlendOpReplacements(template, layers);
 
         for (let index = 0; index < layers.length; ++index) {
             const marker = encoder.encode("PDJ_LAYER_" + String(index).padStart(4, "0"));
@@ -320,6 +340,88 @@ class PdnDocumentCodec {
             ]);
         }
         return result;
+    }
+
+    static createBlendOpReplacements(template, layers) {
+        const encoder = new TextEncoder();
+        const records = this.findBlendOpRecords(template, layers.length);
+        const classObjectIds = new Map();
+        const replacements = [];
+
+        for (let index = 0; index < layers.length; ++index) {
+            const record = records[index];
+            const blendMode = LayerProperties.getBlendMode(layers[index].properties.blendMode).pdnValue;
+            const className = this.BLEND_OP_CLASSES[blendMode];
+            const header = new Uint8Array(5);
+            const view = new DataView(header.buffer);
+            view.setInt32(1, record.objectId, true);
+
+            let bytes;
+            if (classObjectIds.has(className)) {
+                // ClassWithId: reuse the metadata of the first object of this class.
+                header[0] = 1;
+                const metadataId = new Uint8Array(4);
+                new DataView(metadataId.buffer).setInt32(0, classObjectIds.get(className), true);
+                bytes = this.concat([header, metadataId]);
+            } else {
+                // ClassWithMembersAndTypes: class name, no members, library id.
+                header[0] = 5;
+                const name = encoder.encode(className);
+                const tail = new Uint8Array(8);
+                new DataView(tail.buffer).setInt32(4, record.libraryId, true);
+                bytes = this.concat([header, this.encode7BitInt(name.length), name, tail]);
+                classObjectIds.set(className, record.objectId);
+            }
+
+            replacements.push({start: record.start, end: record.end, bytes});
+        }
+        return replacements;
+    }
+
+    static findBlendOpRecords(template, layerCount) {
+        // The templates hold one NormalBlendOp object per layer, in layer order:
+        // the first as a full class record, the others as ClassWithId records
+        // that reuse its metadata.
+        const name = new TextEncoder().encode(this.BLEND_OP_CLASSES[0]);
+        const view = new DataView(template.buffer, template.byteOffset, template.byteLength);
+        let full = null;
+
+        for (let offset = this.findByteSequence(template, name); offset >= 0;) {
+            const start = offset - 6;
+            const nameEnd = offset + name.length;
+            if (start >= 0 && template[start] === 5 && template[offset - 1] === name.length
+                && nameEnd + 8 <= template.length && view.getInt32(nameEnd, true) === 0) {
+                full = {
+                    start,
+                    end: nameEnd + 8,
+                    objectId: view.getInt32(start + 1, true),
+                    libraryId: view.getInt32(nameEnd + 4, true)
+                };
+                break;
+            }
+            const next = this.findByteSequence(template.subarray(offset + 1), name);
+            offset = next < 0 ? -1 : offset + 1 + next;
+        }
+        if (full === null) {
+            throw new Error("Paint.NET blend operation template is invalid");
+        }
+
+        const records = [full];
+        for (let offset = full.end; offset + 9 <= template.length; ++offset) {
+            if (template[offset] === 1 && view.getInt32(offset + 5, true) === full.objectId) {
+                records.push({
+                    start: offset,
+                    end: offset + 9,
+                    objectId: view.getInt32(offset + 1, true),
+                    libraryId: full.libraryId
+                });
+                offset += 8;
+            }
+        }
+        if (records.length !== layerCount) {
+            throw new Error("Paint.NET blend operation template validation failed");
+        }
+        return records;
     }
 
     static readLayerCountFromHeader(header) {
