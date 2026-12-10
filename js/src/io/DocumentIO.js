@@ -1830,7 +1830,8 @@ class DocumentIO {
             0,
             i18n("menu.image.flatten.text"),
             "assets/icons/menu_image_flatten_icon.png",
-            activeToolType
+            activeToolType,
+            false
         );
     }
 
@@ -1840,7 +1841,8 @@ class DocumentIO {
         activeLayerIndex,
         historyName,
         historyIcon,
-        activeToolType = null
+        activeToolType = null,
+        fitViewport = true
     ) {
         const memento = new DocumentStateHistoryMemento(historyName, historyIcon, workspace);
         workspace.setDocument(replacement);
@@ -1856,7 +1858,12 @@ class DocumentIO {
         this.app.updateCanvasBounds(false);
         this.app.fire("document:layers_changed", workspace);
         this.app.fire("document:update_size", replacement.getWidth(), replacement.getHeight());
-        workspace.fitViewport();
+        if (fitViewport) {
+            workspace.fitViewport();
+        } else {
+            // Keep the current zoom and pan, as Paint.NET does for same-size replacements such as Flatten
+            this.app.fire("document:update_viewport", workspace);
+        }
         if (activeToolType !== null && this.app.getActiveTool() === null) {
             this.app.setActiveToolFromType(activeToolType);
         }

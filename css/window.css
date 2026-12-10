@@ -329,9 +329,14 @@ body.window-resizing * {
 
 .project-info-dialog {
     width: min(625px, calc(100vw - 32px));
+    /* Never taller than the backdrop, so the title bar and footer stay reachable on small screens */
+    max-height: 100%;
 }
 
 .project-info-dialog-content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 12px 12px 10px;
     font-size: 9pt;
     line-height: 1.45;
@@ -600,13 +605,6 @@ body.window-resizing * {
 @media (prefers-reduced-motion: reduce) {
     .project-info-banner-artwork {
         animation: none;
-    }
-}
-
-@media (max-height: 540px) {
-    .project-info-dialog-content {
-        max-height: calc(100vh - 140px);
-        overflow-y: auto;
     }
 }
 
