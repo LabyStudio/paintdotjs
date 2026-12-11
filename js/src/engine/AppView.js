@@ -23,6 +23,7 @@ class AppView {
 
     constructor() {
         this.canvas = Surface.fromCanvas(document.getElementById('canvas'));
+        this.overlayCanvas = Surface.fromCanvas(document.getElementById('overlayCanvas'));
         this.editor = document.getElementById('editor');
         this.environment = document.getElementById('environment');
         this.view = document.getElementById('view');
@@ -59,6 +60,10 @@ class AppView {
         this.lastViewWidth = null;
         this.lastViewHeight = null;
         this.renderDirty = true;
+        this.imageRenderDirty = true;
+        this.imageRenderState = null;
+        this.selectionAnimationStep = null;
+        this.imageRenderWorkspace = null;
 
         {
             // Horizontal ruler
@@ -581,12 +586,15 @@ class AppView {
         // use physical display pixels. Otherwise Chromium stretches a 1x
         // bitmap over a HiDPI viewport and soft brush edges are resampled a
         // second time by the browser compositor.
-        this.canvas.setWidth(Math.max(1, Math.round(viewWidth * displayScale)));
-        this.canvas.setHeight(Math.max(1, Math.round(viewHeight * displayScale)));
-        const canvasElement = this.canvas.getCanvas();
-        canvasElement.style.width = viewWidth + "px";
-        canvasElement.style.height = viewHeight + "px";
-        this.canvas.getContext().setTransform(displayScale, 0, 0, displayScale, 0, 0);
+        for (const surface of [this.canvas, this.overlayCanvas]) {
+            surface.setWidth(Math.max(1, Math.round(viewWidth * displayScale)));
+            surface.setHeight(Math.max(1, Math.round(viewHeight * displayScale)));
+            const canvasElement = surface.getCanvas();
+            canvasElement.style.width = viewWidth + "px";
+            canvasElement.style.height = viewHeight + "px";
+            surface.getContext().setTransform(displayScale, 0, 0, displayScale, 0, 0);
+        }
+        this.invalidateRender();
 
         if (documentWorkspace === null) {
             this.lastViewWidth = viewWidth;
@@ -632,23 +640,57 @@ class AppView {
 
         const documentWorkspace = this.getActiveDocumentWorkspace();
         const selectionRenderer = documentWorkspace?.getSelectionRenderer?.();
-        const animationActive = selectionRenderer?.isAnimationActive?.() === true;
-        if (!this.renderDirty && !animationActive) {
+        // The marching ants move in whole-pixel steps. Repaint only when the
+        // step changes instead of on every display refresh, which is up to
+        // 120 times per second on high refresh rate displays.
+        const animationStep = selectionRenderer?.isAnimationActive?.() === true
+            ? selectionRenderer.getAnimationStep()
+            : null;
+        const renderBounds = documentWorkspace === null ? null : documentWorkspace.getRenderBounds();
+        const imageRenderState = documentWorkspace === null ? null : [
+            documentWorkspace.getCompositionRevision(),
+            renderBounds.getX(),
+            renderBounds.getY(),
+            renderBounds.getWidth(),
+            renderBounds.getHeight(),
+            this.canvas.getWidth(),
+            this.canvas.getHeight()
+        ].join(",");
+        const imageChanged = this.imageRenderDirty
+            || documentWorkspace !== this.imageRenderWorkspace
+            || imageRenderState !== this.imageRenderState;
+        if (!this.renderDirty && !imageChanged && animationStep === this.selectionAnimationStep) {
             return;
         }
 
-        // Clear this before painting so an invalidation raised during the draw
-        // is retained for the following frame.
+        // Clear these before painting so an invalidation raised during the
+        // draw is retained for the following frame.
         this.renderDirty = false;
+        this.imageRenderDirty = false;
+        this.imageRenderWorkspace = documentWorkspace;
+        this.imageRenderState = imageRenderState;
+        this.selectionAnimationStep = animationStep;
 
-        if (documentWorkspace !== null) {
-            let renderBounds = documentWorkspace.getRenderBounds();
-            documentWorkspace.render(this.canvas, renderBounds);
+        if (documentWorkspace === null) {
+            this.canvas.clear();
+            this.overlayCanvas.clear();
+        } else {
+            if (imageChanged) {
+                documentWorkspace.renderImage(this.canvas, renderBounds);
+            }
+            documentWorkspace.renderOverlay(this.overlayCanvas, renderBounds);
         }
         this.renderRulers(documentWorkspace);
     }
 
     invalidateRender() {
+        this.renderDirty = true;
+        this.imageRenderDirty = true;
+    }
+
+    // Repaint only the overlays, such as the brush outline that follows the
+    // pointer. The image below is unchanged.
+    invalidateOverlay() {
         this.renderDirty = true;
     }
 
@@ -1211,7 +1253,12 @@ class AppView {
         // tool input, viewport movement, settings, etc.). Marking the next
         // frame here coalesces any number of changes into one redraw instead
         // of repainting the full viewport continuously while the app is idle.
-        this.invalidateRender();
+        // Pointer movement alone only moves overlays such as the brush outline.
+        if (event === "document:mousemove") {
+            this.invalidateOverlay();
+        } else {
+            this.invalidateRender();
+        }
         if (typeof this.listeners[event] === "undefined") {
             return;
         }

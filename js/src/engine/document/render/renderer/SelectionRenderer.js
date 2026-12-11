@@ -60,11 +60,10 @@ class SelectionRenderer extends SurfaceBoxRenderer {
             });
 
             // Draw marching ants (white dashed outline)
-            let antsOffset = -(Date.now() - this.timeInitialized) / 30 % 8;
             this.renderPath(context, renderBounds, selectedPath, {
                 color: "white",
                 dashPattern: [4, 4],
-                antsOffset: this.outlineAnimation ? antsOffset : 0,
+                antsOffset: this.outlineAnimation ? -this.getAnimationStep() : 0,
                 lineWidth: 1
             });
         }
@@ -154,6 +153,11 @@ class SelectionRenderer extends SurfaceBoxRenderer {
 
     setRenderingQuality(renderingQuality) {
         this.renderingQuality = renderingQuality === "aliased" ? "aliased" : "high";
+    }
+
+    // The dash pattern advances one pixel every 30 ms and repeats every 8.
+    getAnimationStep() {
+        return Math.floor((Date.now() - this.timeInitialized) / 30) % 8;
     }
 
     isAnimationActive() {

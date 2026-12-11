@@ -96,8 +96,12 @@ class DocumentView {
         this.onDocumentChanged();
     }
 
-    render(destination, renderBounds) {
-        this.surfaceBox.render(destination, renderBounds);
+    renderImage(destination, renderBounds) {
+        this.surfaceBox.renderImage(destination, renderBounds);
+    }
+
+    renderOverlay(destination, renderBounds) {
+        this.surfaceBox.renderOverlay(destination, renderBounds);
     }
 
     fitViewport() {
