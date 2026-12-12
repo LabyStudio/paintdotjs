@@ -432,7 +432,9 @@ class DrawingTool extends Tool {
         // instead of using arc()/fill(), which always produces soft coverage.
         const diameter = Math.round(stampWidth * 2) / 2;
         if (diameter < 1.5) {
-            context.fillRect(Math.round(x), Math.round(y), 1, 1);
+            // Fill the pixel that contains the stamp center. Rounding moved a
+            // click past the middle of a pixel onto its neighbor.
+            context.fillRect(Math.floor(x), Math.floor(y), 1, 1);
             return;
         }
 
