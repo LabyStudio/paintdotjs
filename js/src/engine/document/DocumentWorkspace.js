@@ -125,21 +125,47 @@ class DocumentWorkspace extends DocumentView {
 
     executeFunction(historyFunction) {
         let result;
-        try {
-            let memento = historyFunction.execute(this);
+        this.runWithToolCommitted(() => {
+            try {
+                let memento = historyFunction.execute(this);
 
-            if (memento !== null) {
-                this.history.pushNewMemento(memento);
+                if (memento !== null) {
+                    this.history.pushNewMemento(memento);
+                }
+
+                result = HistoryFunctionResult.SUCCESS;
+
+                // TODO handle out of memory
+            } catch (e) {
+                result = HistoryFunctionResult.NON_FATAL_ERROR;
+                throw e; // TODO log instead in future
             }
-
-            result = HistoryFunctionResult.SUCCESS;
-
-            // TODO handle out of memory
-        } catch (e) {
-            result = HistoryFunctionResult.NON_FATAL_ERROR;
-            throw e; // TODO log instead in future
-        }
+        });
         return result;
+    }
+
+    runWithToolCommitted(callback) {
+        // Move tools keep floating pixels and a pre-lift snapshot while they
+        // are active. Finish that transaction before a function or a layer
+        // change touches the layer, like Paint.NET's PushNullTool. Otherwise
+        // the drop triggered later by a selection change restores the snapshot
+        // over the function's result (for example, Erase Selection after
+        // Move Pixels left the moved pixels in place).
+        let activeTool = this.app.getActiveTool();
+        let reactivateTool = activeTool !== null
+            && activeTool.isActive()
+            && activeTool.deactivateOnLayerChange === true;
+        if (reactivateTool) {
+            activeTool.onDeactivate();
+        }
+
+        try {
+            callback();
+        } finally {
+            if (reactivateTool) {
+                activeTool.onActivate();
+            }
+        }
     }
 
     performAction(action) {
@@ -235,23 +261,12 @@ class DocumentWorkspace extends DocumentView {
             return;
         }
 
-        // Move tools keep layer-specific preview state while they are active.
-        // Finish that state against the old layer before changing the active
-        // layer, then reactivate the tool so it captures the new layer.
-        let activeTool = this.app.getActiveTool();
-        let reactivateTool = activeTool !== null
-            && activeTool.isActive()
-            && activeTool.deactivateOnLayerChange === true;
-        if (reactivateTool) {
-            activeTool.onDeactivate();
-        }
-
-        this.activeLayer = layer;
-        this.app.fire("document:active_layer_changed", this, layer);
-
-        if (reactivateTool) {
-            activeTool.onActivate();
-        }
+        // Finish move tool state against the old layer before changing the
+        // active layer; reactivating the tool makes it capture the new layer.
+        this.runWithToolCommitted(() => {
+            this.activeLayer = layer;
+            this.app.fire("document:active_layer_changed", this, layer);
+        });
     }
 
     setDocumentAndActiveLayer(document, activeLayer) {
