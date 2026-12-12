@@ -205,7 +205,7 @@ class MaskedSurface {
 
     renderResampledGpu(targetSurface, transform, sampling, gammaCorrected, renderingQuality) {
         const renderer = MaskedSurface.getGpuRenderer();
-        if (renderer === null) {
+        if (renderer === null || renderer.gl.isContextLost()) {
             return false;
         }
 
@@ -385,8 +385,7 @@ class MaskedSurface {
                 depth: false,
                 stencil: false,
                 premultipliedAlpha: false,
-                preserveDrawingBuffer: false,
-                desynchronized: true
+                preserveDrawingBuffer: false
             });
             if (gl === null) {
                 MaskedSurface.gpuRenderer = null;
@@ -612,11 +611,67 @@ class MaskedSurface {
                     maskMaximum: uniform("uMaskMaximum")
                 }
             };
+
+            // A lost context renders nothing, which would make moved pixels
+            // disappear. Switch to the software path for the rest of the session.
+            canvas.addEventListener("webglcontextlost", () => {
+                console.warn("GPU resampling context was lost; using the software fallback.");
+                MaskedSurface.gpuRenderer = null;
+            });
+
+            if (!MaskedSurface.verifyGpuRenderer()) {
+                console.warn("GPU resampling produced wrong pixels; using the software fallback.");
+                MaskedSurface.gpuRenderer = null;
+            }
         } catch (error) {
             console.warn("GPU resampling is unavailable; using the software fallback.", error);
             MaskedSurface.gpuRenderer = null;
         }
         return MaskedSurface.gpuRenderer;
+    }
+
+    static verifyGpuRenderer() {
+        // Some drivers compile the shader but return black or transparent
+        // pixels for canvas texture uploads. Render a tiny known image through
+        // the complete GPU path once and compare it with the source.
+        let expected = [
+            255, 0, 0, 255,
+            0, 255, 0, 255,
+            0, 0, 255, 255,
+            255, 255, 255, 255
+        ];
+        let source = Surface.create(2, 2);
+        let target = Surface.create(2, 2);
+        let path = new GraphicsPath();
+        path.addRectangle(new Rectangle(0, 0, 2, 2));
+        let maskedSurface = null;
+        try {
+            let imageData = source.context.createImageData(2, 2);
+            imageData.data.set(expected);
+            source.context.putImageData(imageData, 0, 0);
+
+            maskedSurface = new MaskedSurface(source, path, true);
+            let rendered = maskedSurface.renderResampledGpu(target, new Matrix(),
+                ResamplingAlgorithm.LINEAR, false, "high");
+            if (!rendered) {
+                return false;
+            }
+
+            let pixels = target.context.getImageData(0, 0, 2, 2).data;
+            for (let i = 0; i < expected.length; ++i) {
+                if (Math.abs(pixels[i] - expected[i]) > 2) {
+                    return false;
+                }
+            }
+            return true;
+        } finally {
+            if (maskedSurface !== null) {
+                maskedSurface.dispose();
+            }
+            path.dispose();
+            source.dispose();
+            target.dispose();
+        }
     }
 
     getTransformedBounds(transform, targetSurface) {
