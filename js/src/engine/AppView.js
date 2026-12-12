@@ -17,8 +17,13 @@ class AppView {
     static PAN_SCALE_FACTOR = 2;
     static RULER_SIZE = 17;
 
+    // A single touch waits this long before it starts a stroke, so the first
+    // finger of a pinch does not draw before the second finger lands.
+    static TOUCH_STROKE_DELAY = 100;
+
     constructor() {
         this.canvas = Surface.fromCanvas(document.getElementById('canvas'));
+        this.overlayCanvas = Surface.fromCanvas(document.getElementById('overlayCanvas'));
         this.editor = document.getElementById('editor');
         this.environment = document.getElementById('environment');
         this.view = document.getElementById('view');
@@ -31,6 +36,7 @@ class AppView {
         this.touchPointers = new Map();
         this.touchGesture = null;
         this.touchGestureBlocked = false;
+        this.pendingTouchStroke = null;
         this.autoScrollPointer = null;
         this.autoScrollFrame = null;
         this.lastAutoScrollTime = 0;
@@ -54,6 +60,10 @@ class AppView {
         this.lastViewWidth = null;
         this.lastViewHeight = null;
         this.renderDirty = true;
+        this.imageRenderDirty = true;
+        this.imageRenderState = null;
+        this.selectionAnimationStep = null;
+        this.imageRenderWorkspace = null;
 
         {
             // Horizontal ruler
@@ -170,8 +180,16 @@ class AppView {
         };
         const getTouchGestureGeometry = () => {
             const points = Array.from(this.touchPointers.values());
-            if (points.length < 2) {
+            if (points.length === 0) {
                 return null;
+            }
+            if (points.length === 1) {
+                // The last finger of a pinch keeps panning until it lifts.
+                return {
+                    centerX: points[0].x,
+                    centerY: points[0].y,
+                    distance: null
+                };
             }
             const first = points[0];
             const second = points[1];
@@ -191,9 +209,11 @@ class AppView {
             }
             const workspace = this.getActiveDocumentWorkspace();
             if (workspace !== null) {
-                const scale = geometry.distance / this.touchGesture.distance;
-                workspace.setZoom(workspace.getZoom() * scale,
-                    this.touchGesture.centerX, this.touchGesture.centerY);
+                if (geometry.distance !== null && this.touchGesture.distance !== null) {
+                    const scale = geometry.distance / this.touchGesture.distance;
+                    workspace.setZoom(workspace.getZoom() * scale,
+                        this.touchGesture.centerX, this.touchGesture.centerY);
+                }
                 this.view.scrollLeft += this.touchGesture.centerX - geometry.centerX;
                 this.view.scrollTop += this.touchGesture.centerY - geometry.centerY;
             }
@@ -204,24 +224,77 @@ class AppView {
                 return;
             }
             this.touchPointers.delete(event.pointerId);
-            if (this.touchPointers.size < 2) {
-                this.touchGesture = null;
-            }
+            // Measure the remaining fingers from their current position so
+            // the view does not jump when the finger count changes.
+            beginTouchGesture();
             if (this.touchPointers.size === 0) {
                 this.touchGestureBlocked = false;
             }
         };
 
-        const rememberAutoScrollPointer = event => {
-            const point = getPointerPosition(event);
-            this.autoScrollPointer = {
+        // Read everything a stroke needs while the event is current. A delayed
+        // touch stroke replays these snapshots after the events were dispatched.
+        const createPointerSnapshot = event => {
+            return {
+                pointerId: event.pointerId,
+                button: event.button,
                 clientX: event.clientX,
                 clientY: event.clientY,
+                point: getPointerPosition(event),
+                input: getPointerInput(event)
+            };
+        };
+        const rememberAutoScrollPointer = snapshot => {
+            const point = snapshot.point;
+            this.autoScrollPointer = {
+                clientX: snapshot.clientX,
+                clientY: snapshot.clientY,
                 x: point.x,
                 y: point.y,
                 pressure: point.pressure,
                 pointerType: point.pointerType
             };
+        };
+        const startPointerStroke = snapshot => {
+            const point = snapshot.point;
+            this.pointerDown = true;
+            this.activePointerId = snapshot.pointerId;
+            this.pointerButton = snapshot.button;
+            rememberAutoScrollPointer(snapshot);
+            this.startAutoScroll();
+            this.fire("document:mousedown", point.x, point.y, snapshot.button);
+            this.onMouseDown(point.x, point.y, snapshot.button, snapshot.input);
+        };
+        const movePointerStroke = snapshot => {
+            const point = snapshot.point;
+            rememberAutoScrollPointer(snapshot);
+            this.fire("document:mousemove", point.x, point.y);
+            this.onMouseMove(point.x, point.y, snapshot.input);
+        };
+        const isPendingTouchStroke = event => {
+            return this.pendingTouchStroke !== null
+                && this.pendingTouchStroke.down.pointerId === event.pointerId;
+        };
+        const discardPendingTouchStroke = () => {
+            if (this.pendingTouchStroke !== null) {
+                clearTimeout(this.pendingTouchStroke.timer);
+                this.pendingTouchStroke = null;
+            }
+        };
+        const flushPendingTouchStroke = () => {
+            const pending = this.pendingTouchStroke;
+            if (pending === null) {
+                return;
+            }
+            discardPendingTouchStroke();
+            try {
+                startPointerStroke(pending.down);
+                for (const move of pending.moves) {
+                    movePointerStroke(move);
+                }
+            } catch (e) {
+                this.handleError(e);
+            }
         };
         const finishInterruptedPointer = event => {
             if (!this.pointerDown) {
@@ -258,6 +331,11 @@ class AppView {
                 return;
             }
             rememberTouchPointer(event);
+            if (this.pendingTouchStroke !== null && !isPendingTouchStroke(event)) {
+                // Another contact arrived before the touch began drawing. For a
+                // second finger this starts a pinch; a pen takes over the input.
+                discardPendingTouchStroke();
+            }
             if (event.pointerType === "touch" && this.touchPointers.size >= 2) {
                 if (this.pointerDown) {
                     finishInterruptedPointer(null);
@@ -286,19 +364,21 @@ class AppView {
             }
             try {
                 this.updateModifierKeys(event);
-                const point = getPointerPosition(event);
-                let x = point.x;
-                let y = point.y;
-                this.pointerDown = true;
-                this.activePointerId = event.pointerId;
-                this.pointerButton = event.button;
-                rememberAutoScrollPointer(event);
-                this.startAutoScroll();
-                this.fire("document:mousedown", x, y, event.button);
+                let snapshot = createPointerSnapshot(event);
                 if (typeof this.editor.setPointerCapture === "function") {
                     this.editor.setPointerCapture(event.pointerId);
                 }
-                this.onMouseDown(x, y, event.button, getPointerInput(event));
+                if (event.pointerType === "touch") {
+                    discardPendingTouchStroke();
+                    this.pendingTouchStroke = {
+                        down: snapshot,
+                        moves: [],
+                        timer: setTimeout(flushPendingTouchStroke, AppView.TOUCH_STROKE_DELAY)
+                    };
+                    event.preventDefault();
+                } else {
+                    startPointerStroke(snapshot);
+                }
             } catch (e) {
                 this.handleError(e);
             }
@@ -307,7 +387,7 @@ class AppView {
         this.editor.addEventListener('pointermove', event => {
             // Keep captured strokes working outside the viewport, but leave
             // scrollbar hover/drag events to the browser when no stroke owns it.
-            if (!this.pointerDown && !this.touchGestureBlocked
+            if (!this.pointerDown && !this.touchGestureBlocked && this.pendingTouchStroke === null
                 && !this.isInViewportClientArea(event.clientX, event.clientY)) {
                 return;
             }
@@ -317,18 +397,17 @@ class AppView {
                 event.preventDefault();
                 return;
             }
+            if (isPendingTouchStroke(event)) {
+                this.pendingTouchStroke.moves.push(createPointerSnapshot(event));
+                event.preventDefault();
+                return;
+            }
             if (this.pointerDown && event.pointerId !== this.activePointerId) {
                 return;
             }
             try {
                 this.updateModifierKeys(event);
-                rememberAutoScrollPointer(event);
-
-                const point = getPointerPosition(event);
-                let x = point.x;
-                let y = point.y;
-                this.fire("document:mousemove", x, y);
-                this.onMouseMove(x, y, getPointerInput(event));
+                movePointerStroke(createPointerSnapshot(event));
             } catch (e) {
                 this.handleError(e);
             }
@@ -342,13 +421,17 @@ class AppView {
                 event.preventDefault();
                 return;
             }
+            if (isPendingTouchStroke(event)) {
+                // A tap shorter than the delay still draws, like a mouse click.
+                flushPendingTouchStroke();
+            }
             if (!this.pointerDown || event.pointerId !== this.activePointerId) {
                 forgetTouchPointer(event);
                 return;
             }
             try {
                 this.updateModifierKeys(event);
-                rememberAutoScrollPointer(event);
+                rememberAutoScrollPointer(createPointerSnapshot(event));
                 const point = getPointerPosition(event);
                 let x = point.x;
                 let y = point.y;
@@ -368,6 +451,9 @@ class AppView {
             if (event.pointerType === "touch" && this.touchGestureBlocked) {
                 forgetTouchPointer(event);
                 return;
+            }
+            if (isPendingTouchStroke(event)) {
+                discardPendingTouchStroke();
             }
             if (event.pointerId === this.activePointerId) {
                 finishInterruptedPointer(event);
@@ -500,12 +586,15 @@ class AppView {
         // use physical display pixels. Otherwise Chromium stretches a 1x
         // bitmap over a HiDPI viewport and soft brush edges are resampled a
         // second time by the browser compositor.
-        this.canvas.setWidth(Math.max(1, Math.round(viewWidth * displayScale)));
-        this.canvas.setHeight(Math.max(1, Math.round(viewHeight * displayScale)));
-        const canvasElement = this.canvas.getCanvas();
-        canvasElement.style.width = viewWidth + "px";
-        canvasElement.style.height = viewHeight + "px";
-        this.canvas.getContext().setTransform(displayScale, 0, 0, displayScale, 0, 0);
+        for (const surface of [this.canvas, this.overlayCanvas]) {
+            surface.setWidth(Math.max(1, Math.round(viewWidth * displayScale)));
+            surface.setHeight(Math.max(1, Math.round(viewHeight * displayScale)));
+            const canvasElement = surface.getCanvas();
+            canvasElement.style.width = viewWidth + "px";
+            canvasElement.style.height = viewHeight + "px";
+            surface.getContext().setTransform(displayScale, 0, 0, displayScale, 0, 0);
+        }
+        this.invalidateRender();
 
         if (documentWorkspace === null) {
             this.lastViewWidth = viewWidth;
@@ -551,23 +640,57 @@ class AppView {
 
         const documentWorkspace = this.getActiveDocumentWorkspace();
         const selectionRenderer = documentWorkspace?.getSelectionRenderer?.();
-        const animationActive = selectionRenderer?.isAnimationActive?.() === true;
-        if (!this.renderDirty && !animationActive) {
+        // The marching ants move in whole-pixel steps. Repaint only when the
+        // step changes instead of on every display refresh, which is up to
+        // 120 times per second on high refresh rate displays.
+        const animationStep = selectionRenderer?.isAnimationActive?.() === true
+            ? selectionRenderer.getAnimationStep()
+            : null;
+        const renderBounds = documentWorkspace === null ? null : documentWorkspace.getRenderBounds();
+        const imageRenderState = documentWorkspace === null ? null : [
+            documentWorkspace.getCompositionRevision(),
+            renderBounds.getX(),
+            renderBounds.getY(),
+            renderBounds.getWidth(),
+            renderBounds.getHeight(),
+            this.canvas.getWidth(),
+            this.canvas.getHeight()
+        ].join(",");
+        const imageChanged = this.imageRenderDirty
+            || documentWorkspace !== this.imageRenderWorkspace
+            || imageRenderState !== this.imageRenderState;
+        if (!this.renderDirty && !imageChanged && animationStep === this.selectionAnimationStep) {
             return;
         }
 
-        // Clear this before painting so an invalidation raised during the draw
-        // is retained for the following frame.
+        // Clear these before painting so an invalidation raised during the
+        // draw is retained for the following frame.
         this.renderDirty = false;
+        this.imageRenderDirty = false;
+        this.imageRenderWorkspace = documentWorkspace;
+        this.imageRenderState = imageRenderState;
+        this.selectionAnimationStep = animationStep;
 
-        if (documentWorkspace !== null) {
-            let renderBounds = documentWorkspace.getRenderBounds();
-            documentWorkspace.render(this.canvas, renderBounds);
+        if (documentWorkspace === null) {
+            this.canvas.clear();
+            this.overlayCanvas.clear();
+        } else {
+            if (imageChanged) {
+                documentWorkspace.renderImage(this.canvas, renderBounds);
+            }
+            documentWorkspace.renderOverlay(this.overlayCanvas, renderBounds);
         }
         this.renderRulers(documentWorkspace);
     }
 
     invalidateRender() {
+        this.renderDirty = true;
+        this.imageRenderDirty = true;
+    }
+
+    // Repaint only the overlays, such as the brush outline that follows the
+    // pointer. The image below is unchanged.
+    invalidateOverlay() {
         this.renderDirty = true;
     }
 
@@ -1130,7 +1253,12 @@ class AppView {
         // tool input, viewport movement, settings, etc.). Marking the next
         // frame here coalesces any number of changes into one redraw instead
         // of repainting the full viewport continuously while the app is idle.
-        this.invalidateRender();
+        // Pointer movement alone only moves overlays such as the brush outline.
+        if (event === "document:mousemove") {
+            this.invalidateOverlay();
+        } else {
+            this.invalidateRender();
+        }
         if (typeof this.listeners[event] === "undefined") {
             return;
         }

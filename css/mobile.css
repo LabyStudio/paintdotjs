@@ -10,4 +10,40 @@
     .app-dialog-title-bar {
         touch-action: none;
     }
+
+    /* Narrow touch screens cannot fit the toolbars. Let each strip scroll
+       sideways instead of clipping its trailing buttons. Drop-down menus are
+       attached to the document body, so the overflow does not clip them. */
+    #mainMenu,
+    #commonMenu,
+    #toolMenu,
+    #footerMenu {
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        touch-action: pan-x;
+    }
+
+    #mainMenu::-webkit-scrollbar,
+    #commonMenu::-webkit-scrollbar,
+    #toolMenu::-webkit-scrollbar,
+    #footerMenu::-webkit-scrollbar {
+        display: none;
+    }
+
+    #mainMenu {
+        flex-shrink: 1;
+        min-width: 0;
+    }
+
+    #commonMenu {
+        max-width: calc((100% - 3px) / var(--pdn-ui-scale));
+    }
+
+    #toolMenu > .menu-item,
+    #toolMenu > .horizontal-separator,
+    #toolMenu > .tool-options {
+        flex-shrink: 0;
+    }
 }

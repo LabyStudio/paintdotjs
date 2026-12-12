@@ -28,9 +28,20 @@ class SurfaceBox {
         this.surface = surface;
     }
 
-    render(destination, renderBounds) {
+    // The image (checkerboard, shadow and document composition) and the
+    // overlays above it (selection, grid, nubs and brush previews) are drawn
+    // onto separate canvases. Pointer movement and the selection animation
+    // then repaint only the overlays instead of the whole image.
+    renderImage(destination, renderBounds) {
+        if (this.baseRenderer.isVisible()) {
+            this.baseRenderer.render(destination, renderBounds);
+        }
+    }
+
+    renderOverlay(destination, renderBounds) {
+        destination.clear();
         for (let renderer of this.rendererList) {
-            if (!renderer.isVisible()) {
+            if (renderer === this.baseRenderer || !renderer.isVisible()) {
                 continue;
             }
             renderer.render(destination, renderBounds);

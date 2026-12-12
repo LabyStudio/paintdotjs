@@ -16,6 +16,9 @@ class SurfaceBoxBaseRenderer extends SurfaceBoxRenderer {
 
     constructor(surfaceBox) {
         super(surfaceBox);
+
+        this.backdrop = null;
+        this.backdropState = null;
     }
 
     render(destination, renderBounds) {
@@ -28,28 +31,7 @@ class SurfaceBoxBaseRenderer extends SurfaceBoxRenderer {
         destination.clear();
 
         const context = destination.getContext();
-        const dropShadow = typeof AppSettingsStore === "undefined"
-            || AppSettingsStore.get("canvas.dropShadow", true);
-        context.save();
-        if (dropShadow) {
-            // Paint.NET's BackgroundCanvasLayer uses a symmetric Gaussian
-            // shadow with a 3 DIP outset and a 1.5 DIP inset. There is no
-            // directional offset; the combined radius is only 4.5 DIPs.
-            context.shadowColor = "rgba(0, 0, 0, .5)";
-            context.shadowBlur = 4.5;
-            context.shadowOffsetX = 0;
-            context.shadowOffsetY = 0;
-        }
-
-        // Render transparent background pattern. Drawing the shadow with this
-        // rectangle keeps it behind the image instead of tinting image pixels.
-        destination.renderCheckerboard(
-            renderBounds.getX(),
-            renderBounds.getY(),
-            renderBounds.getWidth(),
-            renderBounds.getHeight()
-        );
-        context.restore();
+        this.renderBackdrop(destination, renderBounds);
 
         // Render the composition of the active document workspace
         const activeWorkspace = this.surfaceBox.getApp().getActiveDocumentWorkspace();
@@ -89,6 +71,71 @@ class SurfaceBoxBaseRenderer extends SurfaceBoxRenderer {
             renderBounds.getWidth(),
             renderBounds.getHeight()
         );
+        context.restore();
+    }
+
+    // The checkerboard and its blurred shadow only change with the viewport
+    // and the canvas settings. Blurring the shadow on every frame was the
+    // most expensive part of a redraw, so keep the result in a cached surface
+    // and copy it while painting or zooming within the same bounds.
+    renderBackdrop(destination, renderBounds) {
+        let context = destination.getContext();
+        let transform = context.getTransform();
+        let dropShadow = typeof AppSettingsStore === "undefined"
+            || AppSettingsStore.get("canvas.dropShadow", true);
+        let brightness = typeof AppSettingsStore === "undefined"
+            ? 75
+            : AppSettingsStore.get("canvas.checkerboardBrightness", 75);
+        let state = [
+            destination.getWidth(),
+            destination.getHeight(),
+            transform.a, transform.b, transform.c, transform.d, transform.e, transform.f,
+            renderBounds.getX(),
+            renderBounds.getY(),
+            renderBounds.getWidth(),
+            renderBounds.getHeight(),
+            dropShadow,
+            brightness
+        ].join(",");
+
+        if (state !== this.backdropState) {
+            if (this.backdrop === null) {
+                this.backdrop = Surface.create(destination.getWidth(), destination.getHeight());
+            } else if (this.backdrop.getWidth() !== destination.getWidth()
+                || this.backdrop.getHeight() !== destination.getHeight()) {
+                this.backdrop.setWidth(destination.getWidth());
+                this.backdrop.setHeight(destination.getHeight());
+            }
+            this.backdrop.clear();
+
+            let backdropContext = this.backdrop.getContext();
+            backdropContext.save();
+            backdropContext.setTransform(transform);
+            if (dropShadow) {
+                // Paint.NET's BackgroundCanvasLayer uses a symmetric Gaussian
+                // shadow with a 3 DIP outset and a 1.5 DIP inset. There is no
+                // directional offset; the combined radius is only 4.5 DIPs.
+                backdropContext.shadowColor = "rgba(0, 0, 0, .5)";
+                backdropContext.shadowBlur = 4.5;
+                backdropContext.shadowOffsetX = 0;
+                backdropContext.shadowOffsetY = 0;
+            }
+
+            // Render transparent background pattern. Drawing the shadow with this
+            // rectangle keeps it behind the image instead of tinting image pixels.
+            this.backdrop.renderCheckerboard(
+                renderBounds.getX(),
+                renderBounds.getY(),
+                renderBounds.getWidth(),
+                renderBounds.getHeight()
+            );
+            backdropContext.restore();
+            this.backdropState = state;
+        }
+
+        context.save();
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.drawImage(this.backdrop.getCanvas(), 0, 0);
         context.restore();
     }
 }
