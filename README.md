@@ -14,6 +14,7 @@ After switching to Linux, it became the application I missed most and one I had 
 I have been developing [paint.js](https://github.com/LabyStudio/paintdotjs) since February 2024, with the goal of bringing that familiar editing experience to Linux, macOS, and the web.
 
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
+[![AUR](https://img.shields.io/aur/version/paintdotjs-bin)](https://aur.archlinux.org/packages/paintdotjs-bin)
 
 ![Desktop application](.github/assets/app.png)
 
