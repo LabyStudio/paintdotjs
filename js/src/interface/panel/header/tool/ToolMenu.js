@@ -789,32 +789,36 @@ class ToolMenu extends StripPanel {
         return control;
     }
 
-    getActiveSizeDefinition(key) {
+    getBrushSizeDefinition() {
         let tool = this.app.getActiveTool();
         if (tool === null) {
             return null;
         }
         return this.getOptionDefinitions(tool.getType())
-            .find(definition => definition.kind === "size" && definition.key === key) || null;
+            .find(definition => definition.kind === "size" && definition.key === "width") || null;
     }
 
-    // Paint.NET's [ and ] hotkeys: change the brush size of the active tool,
-    // but only for tools that show a brush size in the toolbar.
-    addToActiveToolSize(key, delta) {
-        let definition = this.getActiveSizeDefinition(key);
+    hasBrushSize() {
+        return this.getBrushSizeDefinition() !== null;
+    }
+
+    // Like Paint.NET's ToolConfigStrip.AddToBrushSize(): only tools that
+    // show a brush size in the toolbar are affected.
+    addToBrushSize(delta) {
+        let definition = this.getBrushSizeDefinition();
         if (definition === null) {
-            return false;
+            return;
         }
         let type = this.app.getActiveTool().getType();
-        let value = Utility.clamp(Number(type.getSetting(key)) + delta, definition.min, definition.max);
-        this.updateSetting(type, key, value);
+        let value = Utility.clamp(Number(type.getSetting(definition.key)) + delta,
+            definition.min, definition.max);
+        this.updateSetting(type, definition.key, value);
 
         let input = this.optionsElement?.querySelector(
-            ".tool-option[data-option-key=\"" + key + "\"] .tool-size-input");
+            ".tool-option[data-option-key=\"" + definition.key + "\"] .tool-size-input");
         if (input) {
             input.value = value;
         }
-        return true;
     }
 
     updateSetting(type, key, value) {
