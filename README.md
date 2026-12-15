@@ -93,6 +93,7 @@ still some additions and limitations worth noting.
 | Format | Paint.NET open | Paint.NET save | paint.js open | paint.js save | Important differences |
 | --- | :---: | :---: | :---: | :---: | --- |
 | Paint.NET (`.pdn`) | Yes | Yes | Limited | Limited | paint.js supports bitmap layers and basic layer properties, with a maximum of 64 layers when saving. History, selections, plugin data, and some newer PDN features are not preserved. |
+| OpenRaster (`.ora`) | No | No | Yes | Yes | Layered format used by Pinta, MyPaint and Krita. Layer groups are merged into single layers, and the Reflect, Glow and Negation blend modes are saved as Normal. |
 | PNG | Yes | Yes | Yes | Yes | — |
 | JPEG (`.jpg`, `.jpeg`, `.jpe`) | Yes | Yes | Yes | Yes | — |
 | JPEG XL (`.jxl`) | Yes | Yes | Yes | Yes | — |
