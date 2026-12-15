@@ -3635,6 +3635,27 @@
             },
             "incrementBrushSizeBy5": {
                 "text": "Increase brush size by 5"
+            },
+            "nextShape": {
+                "text": "Next shape"
+            },
+            "previousShape": {
+                "text": "Previous shape"
+            },
+            "swapUserColors": {
+                "text": "Swap colors"
+            },
+            "togglePenDashStyle": {
+                "text": "Toggle dash type for line style"
+            },
+            "togglePenEndCap": {
+                "text": "Toggle end cap for line style"
+            },
+            "togglePenStartCap": {
+                "text": "Toggle start cap for line style"
+            },
+            "toggleWhichUserColor": {
+                "text": "Switch between primary and secondary color"
             }
         },
         "inputPathSmoothingSplitButton": {

@@ -789,6 +789,37 @@ class ToolMenu extends StripPanel {
         return control;
     }
 
+    getChoiceDefinition(key) {
+        let tool = this.app.getActiveTool();
+        if (tool === null) {
+            return null;
+        }
+        return this.getOptionDefinitions(tool.getType()).find(definition => definition.key === key
+            && (definition.kind === "iconChoice" || definition.kind === "shapeChoice")) || null;
+    }
+
+    hasOption(key) {
+        return this.getChoiceDefinition(key) !== null;
+    }
+
+    // Like clicking the option's split button (Paint.NET's CyclePenStartCap()
+    // etc.); shapes step in the order of the shape menu.
+    cycleOption(key, step) {
+        let definition = this.getChoiceDefinition(key);
+        if (definition === null) {
+            return;
+        }
+        let values = definition.groups
+            ? definition.groups.flatMap(group => group.values)
+            : definition.values.map(entry => entry[0]);
+        let type = this.app.getActiveTool().getType();
+        let index = Math.max(0, values.indexOf(type.getSetting(key)));
+        this.updateSetting(type, key, values[(index + step + values.length) % values.length]);
+        if (key !== "shape") {
+            this.renderOptions(this.app.getActiveTool());
+        }
+    }
+
     getBrushSizeDefinition() {
         let tool = this.app.getActiveTool();
         if (tool === null) {

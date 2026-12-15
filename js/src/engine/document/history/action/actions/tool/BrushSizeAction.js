@@ -16,7 +16,7 @@
  * Paint.NET's IncrementBrushSize / DecrementBrushSize tool hotkeys: [ and ]
  * change the active tool's brush size by 1, and by 5 while Ctrl is held.
  */
-class BrushSizeAction extends Action {
+class BrushSizeAction extends ToolConfigStripAction {
 
     static DEFINITIONS = Object.freeze({
         "-1": ["decrementBrushSize", "["],
@@ -30,8 +30,7 @@ class BrushSizeAction extends Action {
         if (definition === undefined) {
             throw new Error("Unsupported brush size delta: " + delta);
         }
-        let [id, shortcutKeyCombo] = definition;
-        super("tools." + id, "toolConfigStrip.hotKey." + id + ".text", null, shortcutKeyCombo);
+        super(definition[0], definition[1]);
         this.delta = delta;
     }
 
@@ -44,13 +43,5 @@ class BrushSizeAction extends Action {
     runIsActionExecutable() {
         let toolMenu = this.getToolMenu();
         return toolMenu !== null && toolMenu.hasBrushSize();
-    }
-
-    getToolMenu() {
-        return PanelRegistry.get("toolMenu");
-    }
-
-    getCategory() {
-        return "Tools";
     }
 }

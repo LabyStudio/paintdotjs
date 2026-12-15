@@ -1099,6 +1099,10 @@ class AppView {
         return this.getActiveDocumentWorkspace() !== null && this.rulersVisible;
     }
 
+    isPointerDown() {
+        return this.pointerDown;
+    }
+
     isControlKeyDown() {
         return this.controlKeyDown;
     }

@@ -137,8 +137,14 @@ class ActionRegistry {
         for (const toolType of ToolType.VALUES) {
             this.register(new ToolAction(toolType));
         }
+        // Paint.NET's tool hotkeys (ToolConfigStripHotKey).
         for (const delta of [-1, 1, -5, 5]) {
             this.register(new BrushSizeAction(delta));
+        }
+        this.register(new SwapUserColorsAction());
+        this.register(new ToggleWhichUserColorAction());
+        for (const id of Object.keys(CycleToolOptionAction.DEFINITIONS)) {
+            this.register(new CycleToolOptionAction(id));
         }
 
         // Layer
