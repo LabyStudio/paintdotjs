@@ -170,11 +170,14 @@ class ActionRegistry {
         // Tool option hotkeys, matching Paint.NET's [ and ] (Ctrl changes by 5).
         const toolMenu = () => PanelRegistry.get("toolMenu");
         const hasBrushSize = () => (toolMenu()?.getActiveSizeDefinition("width") ?? null) !== null;
+        // Paint.NET's button tooltips start with the action name; the
+        // following lines describe the shortcut, which the settings show anyway.
+        const firstLine = key => () => i18n(key).split(/\r?\n/)[0];
         const brushSizeShortcuts = [
-            ["tools.decreaseBrushSize", "Decrease brush size", -1, "["],
-            ["tools.increaseBrushSize", "Increase brush size", 1, "]"],
-            ["tools.decreaseBrushSizeBy5", "Decrease brush size by 5", -5, "Ctrl+["],
-            ["tools.increaseBrushSizeBy5", "Increase brush size by 5", 5, "Ctrl+]"]
+            ["tools.decreaseBrushSize", firstLine("toolConfigStrip.brushSizeDecButton.toolTipText"), -1, "["],
+            ["tools.increaseBrushSize", firstLine("toolConfigStrip.brushSizeIncButton.toolTipText"), 1, "]"],
+            ["tools.decreaseBrushSizeBy5", () => i18n("toolConfigStrip.brushSizeDecBy5.text"), -5, "Ctrl+["],
+            ["tools.increaseBrushSizeBy5", () => i18n("toolConfigStrip.brushSizeIncBy5.text"), 5, "Ctrl+]"]
         ];
         for (const [actionId, displayName, delta, shortcut] of brushSizeShortcuts) {
             this.registerCallback(actionId, () => toolMenu()?.addToActiveToolSize("width", delta),

@@ -3567,8 +3567,14 @@
         "brushSizeDecButton": {
             "toolTipText": "Decrease brush size\r\nShortcut key: [ (hold Ctrl to decrease by 5)"
         },
+        "brushSizeDecBy5": {
+            "text": "Decrease brush size by 5"
+        },
         "brushSizeIncButton": {
             "toolTipText": "Increase brush size\r\nShortcut key: ] (hold Ctrl to increase by 5)"
+        },
+        "brushSizeIncBy5": {
+            "text": "Increase brush size by 5"
         },
         "colorPickerBehaviorLabel": {
             "text": "After click:"
