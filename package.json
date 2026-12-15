@@ -110,6 +110,13 @@
         "rank": "Owner"
       },
       {
+        "ext": "ora",
+        "name": "OpenRaster image",
+        "mimeType": "image/openraster",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
         "ext": "png",
         "name": "PNG image",
         "mimeType": "image/png",

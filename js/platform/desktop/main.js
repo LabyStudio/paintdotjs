@@ -140,7 +140,7 @@ app.on('before-quit', () => {
 // its executable inside /tmp/.mount_*. Only paths with document extensions we
 // actually support should ever reach the renderer as files to open.
 const supportedDocumentExtensions = new Set([
-    '.pdn', '.png', '.jpg', '.jpeg', '.jpe', '.webp', '.gif', '.bmp',
+    '.pdn', '.ora', '.png', '.jpg', '.jpeg', '.jpe', '.webp', '.gif', '.bmp',
     '.tif', '.tiff', '.jxl', '.avif', '.heic', '.heif', '.dds', '.tga',
     '.jxr', '.wdp', '.wmp', '.json'
 ]);

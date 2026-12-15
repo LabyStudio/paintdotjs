@@ -18,7 +18,7 @@ class PluginFileTypes {
     static maximumPixels = 64 * 1024 * 1024;
     static maximumBytes = 256 * 1024 * 1024;
     static reservedExtensions = new Set([
-        ".pdn", ".png", ".jpg", ".jpeg", ".jpe", ".jxl", ".avif", ".heic", ".heif", ".webp",
+        ".pdn", ".ora", ".png", ".jpg", ".jpeg", ".jpe", ".jxl", ".avif", ".heic", ".heif", ".webp",
         ".dds", ".tif", ".tiff", ".gif", ".bmp", ".tga", ".jxr", ".wdp", ".wmp",
         ".js", ".paintjs", ".dll", ".zip", ".ttf", ".otf", ".woff", ".woff2"
     ]);

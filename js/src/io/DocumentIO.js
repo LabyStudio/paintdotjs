@@ -327,7 +327,7 @@ class DocumentIO {
                                 "image/avif": [".avif"],
                                 "image/tiff": [".tif", ".tiff"],
                                 "application/octet-stream": [
-                                    ".pdn", ".jxl", ".heic", ".heif", ".dds",
+                                    ".pdn", ".ora", ".jxl", ".heic", ".heif", ".dds",
                                     ".tga", ".jxr", ".wdp", ".wmp", ...PluginFileTypes.openExtensions()
                                 ]
                             }
@@ -363,7 +363,7 @@ class DocumentIO {
         const input = document.createElement("input");
         input.type = "file";
         input.accept = "image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,image/heic,image/tiff," +
-            ".jxl,.heif,.dds,.tif,.tiff,.tga,.jxr,.wdp,.wmp,.pdn,application/json," + PluginFileTypes.openExtensions().join(",");
+            ".jxl,.heif,.dds,.tif,.tiff,.tga,.jxr,.wdp,.wmp,.pdn,.ora,application/json," + PluginFileTypes.openExtensions().join(",");
         input.multiple = true;
         input.onchange = () => this.openFiles(Array.from(input.files || []));
         input.click();
@@ -377,7 +377,7 @@ class DocumentIO {
         const input = document.createElement("input");
         input.type = "file";
         input.accept = "image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,image/heic,image/tiff," +
-            ".jxl,.heif,.dds,.tif,.tiff,.tga,.jxr,.wdp,.wmp,.pdn,application/json," + PluginFileTypes.openExtensions().join(",");
+            ".jxl,.heif,.dds,.tif,.tiff,.tga,.jxr,.wdp,.wmp,.pdn,.ora,application/json," + PluginFileTypes.openExtensions().join(",");
         input.multiple = true;
         input.onchange = async () => {
             for (const file of Array.from(input.files || [])) {
@@ -488,8 +488,9 @@ class DocumentIO {
             try {
                 if (file.name.toLowerCase().endsWith(".pdn")) {
                     await this.openPdn(file);
-                }
-                else {
+                } else if (OraDocumentCodec.isOraFile(file)) {
+                    await this.openOra(file);
+                } else {
                     await this.openImage(file);
                 }
             } catch (error) {
@@ -597,10 +598,16 @@ class DocumentIO {
 
     static async addFileAsLayer(file) {
         let pluginType = PluginFileTypes.forFile(file);
-        if (file.name.toLowerCase().endsWith(".pdn") || pluginType) {
-            const data = pluginType
-                ? PluginFileTypes.toWorkspaceData(await PluginFileTypes.decode(file, pluginType))
-                : await this.readPdn(file);
+        let isOra = OraDocumentCodec.isOraFile(file);
+        if (file.name.toLowerCase().endsWith(".pdn") || isOra || pluginType) {
+            let data;
+            if (pluginType) {
+                data = PluginFileTypes.toWorkspaceData(await PluginFileTypes.decode(file, pluginType));
+            } else if (isOra) {
+                data = await OraDocumentCodec.decode(new Uint8Array(await file.arrayBuffer()));
+            } else {
+                data = await this.readPdn(file);
+            }
             let workspace = this.app.getActiveDocumentWorkspace();
             if (workspace === null) {
                 await this.createWorkspaceFromPdnData(data, file.name, this.getLocalFilePath(file));
@@ -781,6 +788,9 @@ class DocumentIO {
         if (formatId === "pdn") {
             return this.serializePdn(workspace);
         }
+        if (formatId === "ora") {
+            return OraDocumentCodec.encode(workspace);
+        }
         if (formatId.startsWith("plugin.")) {
             let type = PluginFileTypes.definitions.get(formatId);
             if (!type || typeof type.encode !== "function") {
@@ -855,6 +865,16 @@ class DocumentIO {
 
     static async openPdn(file) {
         const data = await this.readPdn(file);
+        return this.createWorkspaceFromPdnData(
+            data,
+            file.name,
+            this.getLocalFilePath(file),
+            this.openedFileHandles.get(file) || null
+        );
+    }
+
+    static async openOra(file) {
+        const data = await OraDocumentCodec.decode(new Uint8Array(await file.arrayBuffer()));
         return this.createWorkspaceFromPdnData(
             data,
             file.name,

@@ -15,6 +15,7 @@
 class SaveImageDialog {
     static FORMATS = [
         {id: "pdn", name: "Paint.NET image", extension: ".pdn", mime: "application/x-paintdotnet", supportsLayers: true},
+        {id: "ora", name: "OpenRaster", extension: ".ora", mime: "image/openraster", supportsLayers: true},
         {id: "png", name: "PNG", extension: ".png", mime: "image/png"},
         {id: "jpeg", name: "JPEG", extension: ".jpg", extensions: [".jpg", ".jpeg", ".jpe"], mime: "image/jpeg", quality: 95},
         {id: "jxl", name: "JPEG XL", extension: ".jxl", mime: "image/jxl", quality: 90},
