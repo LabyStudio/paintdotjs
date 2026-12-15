@@ -39,12 +39,29 @@ class ShortcutKey {
             && (event.ctrlKey || event.metaKey)
             && this.key === "Delete" && normalizedKey === "Backspace";
 
+        // Many layouts type symbols such as [ and ] with AltGr (Windows reports
+        // it as Ctrl+Alt) or with Option on macOS. The typed character already
+        // includes that modifier, so it must not count as Ctrl or Alt.
+        const composed = ShortcutKey.isComposedSymbol(event, normalizedKey);
+        const ctrlKey = composed ? false : event.ctrlKey;
+        const altKey = composed ? false : event.altKey;
+
         return this.key !== null
             && (plusMatches || macDeleteMatches || normalizedKey === this.key)
             && shiftMatches
-            && this.ctrl === event.ctrlKey
-            && this.alt === event.altKey
+            && this.ctrl === ctrlKey
+            && this.alt === altKey
             && this.meta === event.metaKey;
+    }
+
+    static isComposedSymbol(event, normalizedKey) {
+        if (normalizedKey === null || normalizedKey.length !== 1 || /^[A-Z0-9]$/.test(normalizedKey)) {
+            return false;
+        }
+        if (event.getModifierState?.("AltGraph") === true) {
+            return true;
+        }
+        return Platform.isMac() && event.altKey && !event.ctrlKey;
     }
 
     isShift() {

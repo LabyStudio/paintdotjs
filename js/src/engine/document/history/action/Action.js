@@ -111,7 +111,7 @@ class Action {
                 return category[0].toUpperCase() + category.slice(1);
             }
         }
-        if (this.actionId.endsWith("Tool")) {
+        if (this.actionId.endsWith("Tool") || this.actionId.startsWith("tools.")) {
             return "Tools";
         }
         if (this.actionId.startsWith("measurementUnit.")) {

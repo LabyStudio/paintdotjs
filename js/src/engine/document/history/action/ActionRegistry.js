@@ -167,6 +167,20 @@ class ActionRegistry {
             this.registerCallback("menu.layers." + transformType, () => DocumentIO.transformActiveLayer(transformType), () => i18n("menu.layers." + transformType + ".text"), hasWorkspace);
         }
 
+        // Tool option hotkeys, matching Paint.NET's [ and ] (Ctrl changes by 5).
+        const toolMenu = () => PanelRegistry.get("toolMenu");
+        const hasBrushSize = () => (toolMenu()?.getActiveSizeDefinition("width") ?? null) !== null;
+        const brushSizeShortcuts = [
+            ["tools.decreaseBrushSize", "Decrease brush size", -1, "["],
+            ["tools.increaseBrushSize", "Increase brush size", 1, "]"],
+            ["tools.decreaseBrushSizeBy5", "Decrease brush size by 5", -5, "Ctrl+["],
+            ["tools.increaseBrushSizeBy5", "Increase brush size by 5", 5, "Ctrl+]"]
+        ];
+        for (const [actionId, displayName, delta, shortcut] of brushSizeShortcuts) {
+            this.registerCallback(actionId, () => toolMenu()?.addToActiveToolSize("width", delta),
+                displayName, hasBrushSize, shortcut);
+        }
+
         this.initialized = true;
     }
 

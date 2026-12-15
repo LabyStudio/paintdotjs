@@ -789,6 +789,34 @@ class ToolMenu extends StripPanel {
         return control;
     }
 
+    getActiveSizeDefinition(key) {
+        let tool = this.app.getActiveTool();
+        if (tool === null) {
+            return null;
+        }
+        return this.getOptionDefinitions(tool.getType())
+            .find(definition => definition.kind === "size" && definition.key === key) || null;
+    }
+
+    // Paint.NET's [ and ] hotkeys: change the brush size of the active tool,
+    // but only for tools that show a brush size in the toolbar.
+    addToActiveToolSize(key, delta) {
+        let definition = this.getActiveSizeDefinition(key);
+        if (definition === null) {
+            return false;
+        }
+        let type = this.app.getActiveTool().getType();
+        let value = Utility.clamp(Number(type.getSetting(key)) + delta, definition.min, definition.max);
+        this.updateSetting(type, key, value);
+
+        let input = this.optionsElement?.querySelector(
+            ".tool-option[data-option-key=\"" + key + "\"] .tool-size-input");
+        if (input) {
+            input.value = value;
+        }
+        return true;
+    }
+
     updateSetting(type, key, value) {
         type.setSetting(key, value);
         this.app.fire("app:tool_setting_changed", type, key, value);
