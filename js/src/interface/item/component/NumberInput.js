@@ -45,6 +45,7 @@ class NumberInput {
             }
 
             this.enableKeyboardStepping(input);
+            this.enableWheelStepping(wrapper, input);
             wrapper.append(input, buttons);
         }
         input._numberInputWrapper = wrapper;
@@ -80,7 +81,7 @@ class NumberInput {
             }
             event.preventDefault();
             button.setPointerCapture(event.pointerId);
-            input.focus({preventScroll: true});
+            input.focus({ preventScroll: true });
             step();
             repeatDelay = setTimeout(() => {
                 repeatInterval = setInterval(step, 65);
@@ -115,6 +116,29 @@ class NumberInput {
         });
     }
 
+    static enableWheelStepping(wrapper, input, customStep = null) {
+        if (input._numberInputWheelStepping) {
+            return;
+        }
+        input._numberInputWheelStepping = true;
+        wrapper.addEventListener("wheel", event => {
+            if (event.altKey || event.ctrlKey || event.metaKey
+                || input.disabled || input.readOnly) {
+                return;
+            }
+            if (event.deltaY === 0) {
+                return;
+            }
+            event.preventDefault();
+            const direction = event.deltaY < 0 ? -1 : 1;
+            if (customStep === null) {
+                this.stepInput(input, direction);
+            } else {
+                customStep(direction);
+            }
+        }, { passive: false });
+    }
+
     static stepInput(input, direction) {
         if (input.disabled || input.readOnly) {
             return false;
@@ -128,8 +152,8 @@ class NumberInput {
         if (input.value === previous) {
             return false;
         }
-        input.dispatchEvent(new Event("input", {bubbles: true}));
-        input.dispatchEvent(new Event("change", {bubbles: true}));
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
         return true;
     }
 }
