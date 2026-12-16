@@ -548,11 +548,13 @@ class ToolMenu extends StripPanel {
                 input.value = value;
                 this.updateSetting(type, definition.key, value);
             };
-            NumberInput.enableKeyboardStepping(input, direction => {
+            const step = direction => {
                 const entered = Number(input.value);
                 const value = Number.isFinite(entered) ? entered : Number(type.getSetting(definition.key));
                 change(value + direction * definition.step);
-            });
+            };
+            NumberInput.enableKeyboardStepping(input, step);
+            NumberInput.enableWheelStepping(input, input, step);
             input.oninput = () => {
                 if (input.value !== "" && Number.isFinite(Number(input.value))) {
                     this.updateSetting(type, definition.key,

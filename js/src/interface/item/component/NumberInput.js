@@ -45,6 +45,7 @@ class NumberInput {
             }
 
             this.enableKeyboardStepping(input);
+            this.enableWheelStepping(wrapper, input);
             wrapper.append(input, buttons);
         }
         input._numberInputWrapper = wrapper;
@@ -113,6 +114,48 @@ class NumberInput {
                 customStep(direction);
             }
         });
+    }
+
+    // Like Paint.NET's (WinForms) number fields: scrolling over the input
+    // steps its value without focusing it. Small touchpad deltas add up to one
+    // mouse wheel notch before each step.
+    static enableWheelStepping(wrapper, input, customStep = null) {
+        if (input._numberInputWheelStepping) {
+            return;
+        }
+        input._numberInputWheelStepping = true;
+        const notch = 100;
+        let accumulated = 0;
+        wrapper.addEventListener("wheel", event => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.buttons !== 0
+                || input.disabled || input.readOnly || event.deltaY === 0) {
+                return;
+            }
+            event.preventDefault();
+
+            let delta = event.deltaY;
+            if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+                delta *= notch / 3;
+            } else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+                delta *= notch;
+            }
+            if (Math.sign(delta) !== Math.sign(accumulated)) {
+                accumulated = 0;
+            }
+            accumulated += delta;
+
+            let steps = Math.trunc(accumulated / notch);
+            accumulated -= steps * notch;
+            // Scrolling up (negative deltaY) increases the value.
+            let direction = steps < 0 ? 1 : -1;
+            for (let i = 0; i < Math.abs(steps); i++) {
+                if (customStep === null) {
+                    this.stepInput(input, direction);
+                } else {
+                    customStep(direction);
+                }
+            }
+        }, {passive: false});
     }
 
     static stepInput(input, direction) {
