@@ -191,6 +191,13 @@ jobs:
             --title "paint.js ${{ needs.version.outputs.version }}" \
             --notes-file release-notes.md
 
+  appimagehub:
+    needs: [version, release]
+    uses: ./.github/workflows/appimagehub.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
+
   aur:
     needs: [version, release]
     runs-on: ubuntu-latest

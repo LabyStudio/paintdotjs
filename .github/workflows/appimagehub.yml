@@ -1,0 +1,47 @@
+name: AppImageHub
+
+# Publishes a GitHub release to https://www.appimagehub.com/p/2384177/: uploads
+# the AppImage, the .deb and the Flatpak bundle (archiving the previous
+# version's), sets the product's Version field and adds the release notes as a
+# changelog entry. Called by release-desktop.yml; run it by hand (dry run by
+# default) to check it or to publish an existing release.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      dry-run:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish (default: the latest GitHub release)"
+        required: false
+      dry-run:
+        description: Only sign in and show what would change
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: LabyStudio/opendesktop-publish@v1
+        with:
+          product-id: 2384177
+          username: ${{ secrets.OPENDESKTOP_USERNAME }}
+          password: ${{ secrets.OPENDESKTOP_PASSWORD }}
+          release: ${{ inputs.version && format('v{0}', inputs.version) || 'latest' }}
+          release-assets: |
+            *-linux-x86_64.AppImage  description="Runs on most distributions"
+            *-linux-amd64.deb        description="Debian and Ubuntu"
+            *-linux-x86_64.flatpak   description="Flatpak bundle (needs the Flathub remote for its runtime)"
+          release-channel: stable
+          archive-previous: replaced
+          dry-run: ${{ inputs.dry-run }}
