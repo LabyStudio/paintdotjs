@@ -532,7 +532,7 @@ class AppView {
             const selection = window.getSelection();
             const hasSelectedText = selection !== null && !selection.isCollapsed
                 && selection.toString().length > 0;
-            const normalizedKey = String(event.key).toLowerCase();
+            const normalizedKey = String(ShortcutKey.keyFromEvent(event)).toLowerCase();
             const isNativeSelectionShortcut = hasSelectedText
                 && (event.ctrlKey || event.metaKey)
                 && ["a", "c", "x"].includes(normalizedKey);

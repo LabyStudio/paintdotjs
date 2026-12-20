@@ -170,12 +170,56 @@ class ShortcutKey {
     // On macOS, holding Option composes the pressed key into another
     // character (for example Alt+V reports "ν"). Fall back to the physical
     // key for letter keys so Alt+letter bindings keep matching.
+    //
+    // Non-Latin layouts such as Russian or Greek type letters like "я" or
+    // "х" on the keys of Z or [. Like Paint.NET on Windows, use the physical
+    // key for those so Ctrl+Z or [ keep working. Latin layouts such as AZERTY
+    // or QWERTZ still match by the typed character.
     static keyFromEvent(event) {
         if (Platform.isMac() && event.altKey && typeof event.code === "string"
             && event.code.startsWith("Key")) {
             return event.code.slice(3);
         }
-        return ShortcutKey.normalizeKey(event.key);
+        let key = ShortcutKey.normalizeKey(event.key);
+        if (ShortcutKey.isNonLatinLetter(key)) {
+            let physicalKey = ShortcutKey.keyFromCode(event.code);
+            if (physicalKey !== null) {
+                return physicalKey;
+            }
+        }
+        return key;
+    }
+
+    static isNonLatinLetter(key) {
+        return key !== null && key.length === 1
+            && /\p{L}/u.test(key) && !/\p{Script=Latin}/u.test(key);
+    }
+
+    // Returns the US layout character of a physical key code, or null.
+    static keyFromCode(code) {
+        if (typeof code !== "string") {
+            return null;
+        }
+        if (/^Key[A-Z]$/.test(code)) {
+            return code.slice(3);
+        }
+        if (/^Digit[0-9]$/.test(code)) {
+            return code.slice(5);
+        }
+        const symbols = {
+            BracketLeft: "[",
+            BracketRight: "]",
+            Comma: ",",
+            Period: ".",
+            Slash: "/",
+            Semicolon: ";",
+            Quote: "'",
+            Backquote: "`",
+            Backslash: "\\",
+            Minus: "-",
+            Equal: "="
+        };
+        return symbols[code] || null;
     }
 
     static fromEvent(event) {
