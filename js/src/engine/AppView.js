@@ -124,11 +124,25 @@ class AppView {
                     return;
                 }
 
-                // Handle mouse wheel zoom
+                // Handle mouse wheel and trackpad pinch zoom
                 let delta = event.deltaY;
+                if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+                    delta *= 100 / 3;
+                } else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+                    delta *= 100;
+                }
+
+                // Browsers report a trackpad pinch as Ctrl+wheel events whose
+                // deltaY is -100 * ln(scale), so exp(-deltaY / 100) restores
+                // the pinch scale. A mouse wheel notch reports a much larger
+                // delta (about 100), so each event is limited to a 10% step
+                // to keep wheel zoom at its previous speed.
+                const maxDelta = 100 * Math.log(1.1);
+                delta = Utility.clamp(delta, -maxDelta, maxDelta);
+
                 let activeDocumentWorkspace = this.getActiveDocumentWorkspace();
                 if (activeDocumentWorkspace !== null) {
-                    let zoom = activeDocumentWorkspace.getZoom() - delta * activeDocumentWorkspace.getZoom() / 1000;
+                    let zoom = activeDocumentWorkspace.getZoom() * Math.exp(-delta / 100);
                     if (zoom < 0.01) {
                         zoom = 0.01; // Limit zoom to 1%
                     }
