@@ -148,6 +148,7 @@ class AppWorkspace extends AppView {
     }
 
     setActiveDocumentWorkspace(documentWorkspace) {
+        this.leavePanMode();
         // Deactivate previous active tool using the previous active document workspace
         if (this.activeTool !== null && this.activeTool.isActive()) {
             this.activeTool.onDeactivate();
@@ -251,6 +252,8 @@ class AppWorkspace extends AppView {
     }
 
     setActiveTool(tool) {
+        // Restore the old tool's cursor before the new tool sets its own.
+        this.leavePanMode();
         if (this.activeTool !== null && tool !== null
             && this.activeTool.getType() !== tool.getType()) {
             this.previousToolType = this.activeTool.getType();
