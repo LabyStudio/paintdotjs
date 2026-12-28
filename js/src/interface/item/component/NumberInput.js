@@ -60,36 +60,12 @@ class NumberInput {
         button.tabIndex = -1;
         button.setAttribute("aria-label", label);
 
-        let repeatDelay = null;
-        let repeatInterval = null;
-        const stopRepeating = () => {
-            if (repeatDelay !== null) {
-                clearTimeout(repeatDelay);
+        HoldRepeat.attach(button, () => this.stepInput(input, direction), event => {
+            // Focusing the field from a touch would open the on-screen keyboard.
+            if (event.pointerType === "mouse") {
+                input.focus({preventScroll: true});
             }
-            if (repeatInterval !== null) {
-                clearInterval(repeatInterval);
-            }
-            repeatDelay = null;
-            repeatInterval = null;
-        };
-        const step = () => {
-            this.stepInput(input, direction);
-        };
-        button.onpointerdown = event => {
-            if (event.button !== 0 || input.disabled || input.readOnly) {
-                return;
-            }
-            event.preventDefault();
-            button.setPointerCapture(event.pointerId);
-            input.focus({preventScroll: true});
-            step();
-            repeatDelay = setTimeout(() => {
-                repeatInterval = setInterval(step, 65);
-            }, 400);
-        };
-        button.onpointerup = button.onpointercancel = stopRepeating;
-        button.onlostpointercapture = stopRepeating;
-        button.onclick = event => event.preventDefault();
+        });
         return button;
     }
 
