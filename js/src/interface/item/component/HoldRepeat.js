@@ -46,7 +46,9 @@ class HoldRepeat {
             repeatTimer = setTimeout(() => {
                 repeatTimer = null;
                 repeats++;
-                if (step() === false) {
+                // A button removed while held, for example by a tool switch,
+                // never receives the release.
+                if (!button.isConnected || step() === false) {
                     stop();
                 } else {
                     scheduleRepeat();
