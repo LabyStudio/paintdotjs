@@ -544,9 +544,11 @@ class ToolMenu extends StripPanel {
             input.className = "tool-size-input";
             input.value = type.getSetting(definition.key);
             const change = value => {
+                const previous = Number(type.getSetting(definition.key));
                 value = Utility.clamp(Number(value), definition.min, definition.max);
                 input.value = value;
                 this.updateSetting(type, definition.key, value);
+                return value !== previous;
             };
             const step = direction => {
                 const entered = Number(input.value);
@@ -564,7 +566,7 @@ class ToolMenu extends StripPanel {
             input.onchange = () => change(input.value || definition.min);
 
             // Decrease
-            control.appendChild(this.createImageButton("minus_button_icon.png", "Decrease " + sizeName,
+            control.appendChild(this.createStepButton("minus_button_icon.png", "Decrease " + sizeName,
                 () => change(Number(type.getSetting(definition.key)) - definition.step)));
 
             // Value
@@ -578,7 +580,7 @@ class ToolMenu extends StripPanel {
             }
 
             // Increase
-            control.appendChild(this.createImageButton("plus_button_icon.png", "Increase " + sizeName,
+            control.appendChild(this.createStepButton("plus_button_icon.png", "Increase " + sizeName,
                 () => change(Number(type.getSetting(definition.key)) + definition.step)));
         }
         return control;
@@ -654,18 +656,20 @@ class ToolMenu extends StripPanel {
                 fillValueLabel.textContent = text;
             };
             const change = value => {
+                const previous = Number(type.getSetting(definition.key));
                 value = Utility.clamp(Number(value), definition.min, definition.max);
                 input.value = value;
                 input.title = `${definition.label} ${value}`;
                 updateMeter(value);
                 this.updateSetting(type, definition.key, value);
+                return value !== previous;
             };
             input.oninput = () => change(input.value);
             control.append(
-                this.createImageButton("minus_button_icon.png", "Decrease " + definition.label,
+                this.createStepButton("minus_button_icon.png", "Decrease " + definition.label,
                     () => change(Number(type.getSetting(definition.key)) - definition.step)),
                 meter,
-                this.createImageButton("plus_button_icon.png", "Increase " + definition.label,
+                this.createStepButton("plus_button_icon.png", "Increase " + definition.label,
                     () => change(Number(type.getSetting(definition.key)) + definition.step))
             );
             updateMeter(Number(input.value));
@@ -958,6 +962,13 @@ class ToolMenu extends StripPanel {
         icon.src = "assets/icons/" + iconName;
         button.appendChild(icon);
         button.onclick = callback;
+        return button;
+    }
+
+    // A minus or plus button that keeps stepping while held.
+    createStepButton(iconName, title, step) {
+        const button = this.createImageButton(iconName, title, null);
+        HoldRepeat.attach(button, step);
         return button;
     }
 
