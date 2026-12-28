@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">paint.js</string>
+    <string name="exit_title">Close paint.js?</string>
+    <string name="exit_message">Unsaved changes in open images will be lost.</string>
+    <string name="exit_confirm">Close</string>
+    <string name="exit_cancel">Cancel</string>
+    <string name="no_app_for_link">No app can open this link.</string>
+    <string name="no_file_picker">No file picker is available on this device.</string>
+</resources>

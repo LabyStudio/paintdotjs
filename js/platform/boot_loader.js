@@ -13,7 +13,10 @@
  */
 
 
-if (typeof isApp !== 'undefined' && !isApp && 'serviceWorker' in navigator) {
+// The Android app bundles its files and updates through the APK, so it does
+// not use the offline service worker.
+if (typeof isApp !== 'undefined' && !isApp && 'serviceWorker' in navigator
+    && typeof window.paintjsAndroid === 'undefined') {
     const isLocalDevelopment = location.hostname === 'localhost'
         || location.hostname === '127.0.0.1'
         || location.hostname === '[::1]';
