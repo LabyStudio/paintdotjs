@@ -1,0 +1,33 @@
+{
+    "id": "/",
+    "name": "paint.js",
+    "short_name": "paint.js",
+    "description": "An unofficial, free and open-source JavaScript port of Paint.NET with layers, effects, drawing tools, selections, and broad image-format support.",
+    "lang": "en",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#202020",
+    "theme_color": "#202020",
+    "categories": ["graphics", "photo", "productivity"],
+    "icons": [
+        {
+            "src": "./assets/icon.png",
+            "sizes": "1024x1024",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "./assets/icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        },
+        {
+            "src": "./assets/icon-maskable.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

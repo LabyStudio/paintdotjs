@@ -28,6 +28,7 @@ const attributionBanner = `/*!
  */`;
 const requiredPaths = [
     'index.html',
+    'manifest.webmanifest',
     'LICENSE.md',
     'NOTICE.md',
     'robots.txt',

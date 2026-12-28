@@ -26,6 +26,9 @@ I have been developing [paint.js](https://github.com/LabyStudio/paintdotjs) sinc
 
 Use paint.js directly at [paintjs.net](https://paintjs.net/). No installation is required.
 
+You can also install the website as an app that works offline: use the install button in the address
+bar of Chrome or Edge, or **Add to Home screen** on a phone or tablet.
+
 ### Arch Linux
 
 Install [`paintdotjs-bin`](https://aur.archlinux.org/packages/paintdotjs-bin) from the AUR with an

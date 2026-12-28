@@ -51,6 +51,7 @@ workbox.generateSW({
 	globDirectory: output,
 	globPatterns: [
 		'./index.html',
+		'./manifest.webmanifest',
 
 		'./build/web/**/*',
 		'./css/**/*',
