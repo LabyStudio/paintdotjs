@@ -84,8 +84,10 @@ class ModalDialogController {
         document.body.classList.toggle("modal-dialog-active", active !== null);
 
         if (active !== null && !active.contains(document.activeElement)) {
-            const focusTarget = active.querySelector(
-                "[autofocus], select, input:not([type=hidden]), textarea, button, [tabindex]:not([tabindex='-1'])"
+            // querySelector() returns the first match in document order, so look
+            // for an explicit choice before falling back to the first control.
+            const focusTarget = active.querySelector("[autofocus]") || active.querySelector(
+                "select, input:not([type=hidden]), textarea, button, [tabindex]:not([tabindex='-1'])"
             );
             focusTarget?.focus({preventScroll: true});
         }
