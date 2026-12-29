@@ -657,7 +657,7 @@ class MaskedSurface {
                 return false;
             }
 
-            let pixels = target.context.getImageData(0, 0, 2, 2).data;
+            let pixels = CanvasReader.getImageData(target.context, 0, 0, 2, 2).data;
             for (let i = 0; i < expected.length; ++i) {
                 if (Math.abs(pixels[i] - expected[i]) > 2) {
                     return false;
@@ -789,8 +789,8 @@ class MaskedSurface {
 
     getSourcePixels() {
         if (this.sourcePixels === null) {
-            this.sourcePixels = this.surface.context.getImageData(
-                0, 0, this.surface.width, this.surface.height);
+            this.sourcePixels = CanvasReader.getImageData(
+                this.surface.context, 0, 0, this.surface.width, this.surface.height);
         }
         return this.sourcePixels;
     }
@@ -903,8 +903,8 @@ class MaskedSurface {
             return this.linearSurface;
         }
         this.linearSurface = this.surface.clone();
-        const pixels = this.linearSurface.context.getImageData(
-            0, 0, this.linearSurface.width, this.linearSurface.height
+        const pixels = CanvasReader.getImageData(
+            this.linearSurface.context, 0, 0, this.linearSurface.width, this.linearSurface.height
         );
         const toLinear = MaskedSurface.getToLinearLut();
         for (let i = 0; i < pixels.data.length; i += 4) {

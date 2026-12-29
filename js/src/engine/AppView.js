@@ -838,7 +838,7 @@ class AppView {
                 canvas.height = image.naturalHeight;
                 const context = canvas.getContext("2d");
                 context.drawImage(image, 0, 0);
-                const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+                const pixels = CanvasReader.getImageData(context, 0, 0, canvas.width, canvas.height);
                 let hotspotX = null;
                 let hotspotY = null;
 

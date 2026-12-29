@@ -180,12 +180,12 @@ class PluginFileTypes {
             for (let i = 0; i < model.getLayers().getLayerCount(); ++i) {
                 let layer = model.getLayers().getAt(i);
                 layers.push({...layer.properties,
-                    data: layer.getSurface().context.getImageData(0, 0, width, height).data});
+                    data: CanvasReader.getImageData(layer.getSurface().context, 0, 0, width, height).data});
             }
         } else {
             workspace.updateComposition();
-            layers.push({name: "Background", data: workspace.getCompositionSurface().getCanvas()
-                .getContext("2d").getImageData(0, 0, width, height).data});
+            layers.push({name: "Background", data: CanvasReader.getImageData(
+                workspace.getCompositionSurface().getCanvas().getContext("2d"), 0, 0, width, height).data});
         }
         return {width, height, resolution: DocumentIO.getDocumentResolution(model),
             activeLayer: preserveLayers ? Math.max(0, workspace.getActiveLayerIndex()) : 0, layers};

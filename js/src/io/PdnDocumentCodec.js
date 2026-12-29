@@ -549,7 +549,7 @@ class PdnDocumentCodec {
     }
 
     static async encodeSurface(canvas) {
-        const rgba = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+        const rgba = CanvasReader.getImageData(canvas.getContext("2d"), 0, 0, canvas.width, canvas.height).data;
         const bgra = new Uint8Array(rgba.length);
         for (let offset = 0; offset < rgba.length; offset += 4) {
             bgra[offset] = rgba[offset + 2];

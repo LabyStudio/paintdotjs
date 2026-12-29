@@ -35,7 +35,24 @@ class ImageEncoder {
         }
     }
 
-    static canvasToBlob(canvas, type, quality) {
+    static async canvasToBlob(canvas, type, quality) {
+        if (CanvasReader.usesWebGl() && PngEncoder.isSupported()) {
+            const format = {"image/jpeg": "jpeg", "image/webp": "webp"}[type];
+            if (type !== "image/png" && (format === undefined || window.portableImageCodec?.encode === undefined)) {
+                throw new Error(type + " encoding is not available in this browser");
+            }
+            const png = await PngEncoder.encode(this.getPixels(canvas));
+            if (type === "image/png") {
+                return png;
+            }
+            const result = await window.portableImageCodec.encode(
+                new Uint8Array(await png.arrayBuffer()), format, Math.round((quality ?? 0.92) * 100));
+            return new Blob([result], {type});
+        }
+        return this.canvasToBlobNative(canvas, type, quality);
+    }
+
+    static canvasToBlobNative(canvas, type, quality) {
         return new Promise((resolve, reject) => canvas.toBlob(blob => {
             if (blob === null) {
                 return reject(new Error("Could not encode " + type));
@@ -152,8 +169,8 @@ class ImageEncoder {
 
     static getPixels(canvas, flatten = false) {
         const source = flatten ? this.flatten(canvas) : canvas;
-        return source.getContext("2d", {willReadFrequently: true})
-            .getImageData(0, 0, source.width, source.height);
+        return CanvasReader.getImageData(source.getContext("2d", {willReadFrequently: true}),
+            0, 0, source.width, source.height);
     }
 
     static encodeTga(canvas) {

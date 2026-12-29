@@ -265,9 +265,9 @@ class PaintBucketTool extends Tool {
             return true;
         }
 
-        const baseImage = this.scratchSurface.context.getImageData(0, 0, width, height);
+        const baseImage = CanvasReader.getImageData(this.scratchSurface.context, 0, 0, width, height);
         const data = baseImage.data;
-        const sampleData = this.sampleSnapshot.context.getImageData(0, 0, width, height).data;
+        const sampleData = CanvasReader.getImageData(this.sampleSnapshot.context, 0, 0, width, height).data;
         const start = (y * width + x) * 4;
         const target = [sampleData[start], sampleData[start + 1], sampleData[start + 2], sampleData[start + 3]];
         const color = this.getColor(this.button);

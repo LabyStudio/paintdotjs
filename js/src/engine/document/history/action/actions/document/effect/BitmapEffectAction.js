@@ -96,7 +96,8 @@ class BitmapEffectAction extends DocumentWorkspaceAction {
         const app = documentWorkspace.getApp();
         const layerIndex = documentWorkspace.getActiveLayerIndex();
         const surface = layer.getSurface();
-        const source = surface.context.getImageData(0, 0, surface.getWidth(), surface.getHeight());
+        const source = CanvasReader.getImageData(
+            surface.context, 0, 0, surface.getWidth(), surface.getHeight());
         // The selection cannot change while the modal effect dialog is open.
         // Rasterize it once instead of rebuilding a full-size canvas mask for
         // every slider preview. A full-canvas selection collapses to null.

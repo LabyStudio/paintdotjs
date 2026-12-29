@@ -16,6 +16,7 @@ class RecolorTool extends DrawingTool {
     constructor(type) {
         super(type, 20, false);
         this.strokeTarget = null;
+        this.strokePixels = null;
     }
 
     onActivate() {
@@ -24,6 +25,7 @@ class RecolorTool extends DrawingTool {
     }
 
     onMouseDown(x, y, button) {
+        this.strokePixels = null;
         if (this.getSetting("recolorSampling", "once") === "once") {
             const surface = this.getActiveLayer().getSurface();
             const px = Math.floor(x), py = Math.floor(y);
@@ -34,6 +36,42 @@ class RecolorTool extends DrawingTool {
             this.strokeTarget = null;
         }
         return super.onMouseDown(x, y, button);
+    }
+
+    commitStroke() {
+        super.commitStroke();
+        this.strokePixels = null;
+    }
+
+    readPixels(surface, bounds) {
+        if (!CanvasReader.usesWebGl()) {
+            return surface.context.getImageData(bounds.x, bounds.y, bounds.width, bounds.height);
+        }
+        // A WebGL read per segment is too slow for large images. Read the layer
+        // once per stroke and keep that copy up to date in writePixels().
+        if (this.strokePixels === null) {
+            this.strokePixels = CanvasReader.getImageData(
+                surface.context, 0, 0, surface.width, surface.height);
+        }
+        const pixels = new ImageData(bounds.width, bounds.height);
+        for (let row = 0; row < bounds.height; ++row) {
+            const start = ((bounds.y + row) * surface.width + bounds.x) * 4;
+            pixels.data.set(
+                this.strokePixels.data.subarray(start, start + bounds.width * 4), row * bounds.width * 4);
+        }
+        return pixels;
+    }
+
+    writePixels(surface, pixels, bounds) {
+        surface.context.putImageData(pixels, bounds.x, bounds.y);
+        if (this.strokePixels === null) {
+            return;
+        }
+        for (let row = 0; row < bounds.height; ++row) {
+            this.strokePixels.data.set(
+                pixels.data.subarray(row * bounds.width * 4, (row + 1) * bounds.width * 4),
+                ((bounds.y + row) * surface.width + bounds.x) * 4);
+        }
     }
 
     drawSegment(from, to, fromPressure = 1, toPressure = fromPressure) {
@@ -56,7 +94,7 @@ class RecolorTool extends DrawingTool {
             return;
         }
         this.saveRegion(null, clipped);
-        const pixels = surface.context.getImageData(clipped.x, clipped.y, clipped.width, clipped.height);
+        const pixels = this.readPixels(surface, clipped);
         const targetColor = this.strokeTarget
             || this.getColor(this.button === MouseButton.LEFT ? MouseButton.RIGHT : MouseButton.LEFT);
         const target = [targetColor.red, targetColor.green, targetColor.blue, targetColor.alpha];
@@ -88,7 +126,7 @@ class RecolorTool extends DrawingTool {
                 }
             }
         }
-        surface.context.putImageData(pixels, clipped.x, clipped.y);
+        this.writePixels(surface, pixels, clipped);
         this.changedBounds = Rectangle.union(this.changedBounds, clipped);
         this.markBitmapTransactionDirty(this.changedBounds);
         this.getActiveLayer().invalidate(clipped);

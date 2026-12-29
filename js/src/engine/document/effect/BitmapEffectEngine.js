@@ -210,7 +210,7 @@ class BitmapEffectEngine {
                 }
                 }
             }
-            return context.getImageData(0, 0, width, height);
+            return CanvasReader.getImageData(context, 0, 0, width, height);
         }
     });
 
@@ -677,7 +677,7 @@ class BitmapEffectEngine {
         FillSelectionFunction.tracePath(context, path);
         context.fill("evenodd");
         path.dispose();
-        const rgba = context.getImageData(0, 0, width, height).data;
+        const rgba = CanvasReader.getImageData(context, 0, 0, width, height).data;
         const mask = new Uint8Array(width * height);
         let fullySelected = true;
         for (let offset = 3, pixel = 0; offset < rgba.length; offset += 4, ++pixel) {
@@ -987,7 +987,7 @@ class BitmapEffectEngine {
         }
         outputContext.drawImage(sourceCanvas, -padding, -padding);
         outputContext.filter = "none";
-        return outputContext.getImageData(0, 0, width, height);
+        return CanvasReader.getImageData(outputContext, 0, 0, width, height);
     }
 
     static gaussianBlur(source, width, height, radius, gamma = 0, quality = 2) {

@@ -42,7 +42,8 @@ class BitmapHistoryMemento extends HistoryMemento {
             }
             this.chunks.push({
                 bounds,
-                imageData: source.context.getImageData(bounds.x, bounds.y, bounds.width, bounds.height)
+                imageData: CanvasReader.getImageData(source.context,
+                    bounds.x, bounds.y, bounds.width, bounds.height)
             });
         }
         this.bounds = this.chunks.length === 0 ? Rectangle.empty() : this.chunks

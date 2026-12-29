@@ -94,8 +94,8 @@ class Surface {
             return;
         }
 
-        const source = this.context.getImageData(bounds.x, bounds.y, bounds.width, bounds.height);
-        const target = targetContext.getImageData(bounds.x, bounds.y, bounds.width, bounds.height);
+        const source = CanvasReader.getImageData(this.context, bounds.x, bounds.y, bounds.width, bounds.height);
+        const target = CanvasReader.getImageData(targetContext, bounds.x, bounds.y, bounds.width, bounds.height);
         const sourceData = source.data;
         const targetData = target.data;
 
@@ -235,6 +235,13 @@ class Surface {
             return;
         }
 
+        // Privacy browsers alter pixels read from a canvas. Copy on the canvas
+        // there, which is exact and avoids a WebGL read for every frame.
+        if (CanvasReader.usesWebGl()) {
+            this.copyRegionFrom(source, clipped);
+            return;
+        }
+
         // Brush restoration must be pixel-exact. A clipped drawImage can leave
         // an antialiased edge at the clip boundary, which becomes a visible
         // rectangle after the composition surface is scaled for display.
@@ -289,7 +296,7 @@ class Surface {
             throw new Error(`y=${y} is out of bounds of [0, ${this.height})`);
         }
 
-        let data = this.context.getImageData(x, y, 1, 1).data;
+        let data = CanvasReader.getImageData(this.context, x, y, 1, 1).data;
         return new Color(data[0], data[1], data[2], data[3]);
     }
 
@@ -302,7 +309,7 @@ class Surface {
             throw new Error(`y=${y} is out of bounds of [0, ${this.height})`);
         }
 
-        let imageData = this.context.getImageData(x, y, 1, 1);
+        let imageData = CanvasReader.getImageData(this.context, x, y, 1, 1);
         imageData.data[0] = color.r;
         imageData.data[1] = color.g;
         imageData.data[2] = color.b;

@@ -1375,8 +1375,8 @@ class DocumentIO {
             canvas.getContext("2d", {willReadFrequently: true}).drawImage(source, 0, 0);
         }
 
-        const pixels = canvas.getContext("2d", {willReadFrequently: true})
-            .getImageData(0, 0, width, height).data;
+        const pixels = CanvasReader.getImageData(
+            canvas.getContext("2d", {willReadFrequently: true}), 0, 0, width, height).data;
         if (globalThis.crypto?.subtle !== undefined) {
             const digest = await globalThis.crypto.subtle.digest("SHA-256", pixels);
             return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -1513,7 +1513,7 @@ class DocumentIO {
         linearCanvas.height = source.height;
         const linearContext = linearCanvas.getContext("2d", {willReadFrequently: true});
         linearContext.drawImage(source, 0, 0);
-        const sourcePixels = linearContext.getImageData(0, 0, source.width, source.height);
+        const sourcePixels = CanvasReader.getImageData(linearContext, 0, 0, source.width, source.height);
         const toLinear = new Uint8Array(256);
         const toSrgb = new Uint8Array(256);
         for (let value = 0; value < 256; ++value) {
@@ -1533,7 +1533,7 @@ class DocumentIO {
         linearContext.putImageData(sourcePixels, 0, 0);
         context.drawImage(linearCanvas, 0, 0, source.width, source.height, 0, 0, width, height);
 
-        const resized = context.getImageData(0, 0, width, height);
+        const resized = CanvasReader.getImageData(context, 0, 0, width, height);
         for (let offset = 0; offset < resized.data.length; offset += 4) {
             resized.data[offset] = toSrgb[resized.data[offset]];
             resized.data[offset + 1] = toSrgb[resized.data[offset + 1]];
