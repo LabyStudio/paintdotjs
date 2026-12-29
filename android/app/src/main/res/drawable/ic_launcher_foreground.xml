@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- assets/icon.png, copied to drawable-nodpi/ic_launcher_art.png at build time.
+     The picture card is left of the image centre (the brush extends to the
+     right), so the left inset is larger: this centres the card while keeping
+     the card corners and brush tip inside the adaptive icon safe zone. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_launcher_art"
+    android:insetLeft="27%"
+    android:insetTop="23%"
+    android:insetRight="19%"
+    android:insetBottom="23%" />

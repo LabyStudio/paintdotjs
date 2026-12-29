@@ -177,6 +177,18 @@ flatpak-builder --user --install --force-clean \
 flatpak run net.paintjs.Paintjs
 ```
 
+### Build the Android app
+
+The Android project in [`android/`](android/) bundles the production web build in a WebView, so the
+editor runs offline. It needs JDK 17 or newer and the Android SDK with platform `android-36` and
+build-tools `36.0.0`. Point `ANDROID_HOME` at the SDK (or create `android/local.properties` with
+`sdk.dir=...`), then build a debug APK:
+
+```bash
+npm run android
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
 ## License
 
 paint.js is licensed under the [MIT License](LICENSE.md). See the
