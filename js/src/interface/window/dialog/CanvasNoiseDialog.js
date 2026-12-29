@@ -31,13 +31,13 @@ class CanvasNoiseDialog {
             className: "plugin-alert-dialog",
             message: this.getMessage(),
             checkbox: {
-                label: "Don't show this again",
+                label: i18n("canvasNoiseDialog.dontShowAgain.text"),
                 onChange: checked => {
                     dontShowAgain = checked;
                 }
             },
             cancelValue: true,
-            choices: [{value: true, title: "OK"}]
+            choices: [{value: true, title: i18n("form.okButton.text")}]
         }).then(() => {
             if (dontShowAgain) {
                 AppSettingsStore.set(this.SETTING, false);
@@ -46,16 +46,7 @@ class CanvasNoiseDialog {
     }
 
     static getMessage() {
-        let problem = "To prevent fingerprinting, your browser slightly changes the pixels that paint.js reads "
-            + "from an image. This can leave stray dots in your image while you edit or save it.\n\n";
-        if (!CanvasReader.isWebGlAvailable()) {
-            return problem + "paint.js can avoid this with WebGL, but WebGL is turned off or not available. "
-                + "Turn on WebGL or hardware acceleration in your browser, then reload the page.";
-        }
-        return problem + "To fix this, change the setting for your browser, then reload the page:\n"
-            + "• Brave: turn off \"Block fingerprinting\" in Shields\n"
-            + "• Chromium: disable \"fingerprinting-canvas-image-data-noise\" in chrome://flags\n"
-            + "• Firefox: allow canvas access for this website, or turn off "
-            + "\"privacy.resistFingerprinting\" in about:config";
+        let solution = CanvasReader.isWebGlAvailable() ? "changeBrowserSetting" : "enableWebGl";
+        return i18n("canvasNoiseDialog.message.problem") + "\n\n" + i18n("canvasNoiseDialog.message." + solution);
     }
 }

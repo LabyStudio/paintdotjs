@@ -202,6 +202,16 @@
             "text": "Center"
         }
     },
+    "canvasNoiseDialog": {
+        "dontShowAgain": {
+            "text": "Don't show this again"
+        },
+        "message": {
+            "problem": "To prevent fingerprinting, your browser slightly changes the pixels that paint.js reads from an image. This can leave stray dots in your image while you edit or save it.",
+            "changeBrowserSetting": "To fix this, change the setting for your browser, then reload the page:\n• Brave: turn off \"Block fingerprinting\" in Shields\n• Chromium: disable \"fingerprinting-canvas-image-data-noise\" in chrome://flags\n• Firefox: allow canvas access for this website, or turn off \"privacy.resistFingerprinting\" in about:config",
+            "enableWebGl": "paint.js can avoid this with WebGL, but WebGL is turned off or not available. Turn on WebGL or hardware acceleration in your browser, then reload the page."
+        }
+    },
     "canvasSizeAction": {
         "name": "Canvas Size"
     },
@@ -2863,6 +2873,13 @@
                     "notAvailable": "⚠️ Hardware acceleration is not available.",
                     "notEnabled": "⚠️ Hardware acceleration is not enabled.",
                     "notSupported": "⚠️ Hardware acceleration is not supported. A GPU with full DirectX 11 support is required."
+                }
+            },
+            "paintJsSpecific": {
+                "displayName": "paint.js specific",
+                "canvasNoiseWarning": {
+                    "description": "Warn at startup if the browser changes image pixels",
+                    "footnote": "Some browsers do this to prevent fingerprinting, which can leave stray dots in images."
                 }
             },
             "renderingGpuChoice": {
