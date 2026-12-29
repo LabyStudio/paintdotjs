@@ -256,7 +256,7 @@
       "icon": "assets/icon.ico"
     },
     "linux": {
-      "icon": "assets/icon.png",
+      "icon": "packaging/icons",
       "category": "Graphics",
       "target": [
         "AppImage",
