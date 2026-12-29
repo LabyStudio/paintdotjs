@@ -130,6 +130,13 @@ ipcRenderer.on('desktop:development-plugin', async (_event, message) => {
 ipcRenderer.send('desktop:development-plugin-ready');
 
 let closeDialogOpen = false;
+let closeQuestionOpen = false;
+ipcRenderer.on('desktop:repeat-close', () => {
+    // Leave the window alone while the images are being saved.
+    if (closeQuestionOpen) {
+        ipcRenderer.send('desktop:close-dialog-open');
+    }
+});
 ipcRenderer.on('desktop:request-close', async () => {
     if (closeDialogOpen) {
         return;
@@ -143,7 +150,9 @@ ipcRenderer.on('desktop:request-close', async () => {
             shouldClose = true;
         } else {
             ipcRenderer.send('desktop:close-dialog-open');
+            closeQuestionOpen = true;
             const choice = await DocumentIO.showUnsavedChangesDialog(dirtyWorkspaces);
+            closeQuestionOpen = false;
             shouldClose = choice === 'discard'
                 || (choice === 'save' && await DocumentIO.saveAll());
         }
@@ -151,6 +160,7 @@ ipcRenderer.on('desktop:request-close', async () => {
         console.error('Could not finish the close request', error);
     } finally {
         closeDialogOpen = false;
+        closeQuestionOpen = false;
         ipcRenderer.send('desktop:close-response', shouldClose);
     }
 });

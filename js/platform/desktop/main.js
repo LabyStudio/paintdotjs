@@ -332,6 +332,8 @@ function createWindow() {
         }
         event.preventDefault();
         if (closeDialogPending) {
+            // The window may have been minimized while the question was open.
+            mainWindow.webContents.send('desktop:repeat-close');
             return;
         }
         closeDialogPending = true;
