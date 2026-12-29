@@ -21,8 +21,9 @@ function showCanvasNoiseWarning() {
     void TaskDialog.show({
         title: "paint.js",
         icon: "assets/icons/warning_icon.png",
+        className: "plugin-alert-dialog",
         message: "Your browser changes the pixels that paint.js reads from an image. This can damage your image "
-            + "while you edit or save it. To prevent this, allow canvas access for this website in your "
+            + "while you edit or save it.\n\nTo prevent this, allow canvas access for this website in your "
             + "browser, or turn off its fingerprinting protection for this website. Then reload the page.",
         cancelValue: true,
         choices: [{value: true, title: "OK"}]
@@ -49,7 +50,12 @@ async function startPaintDotJs() {
         if (!skipWelcome) {
             WelcomeDialog.open();
         }
-        showCanvasNoiseWarning();
+        // The welcome dialog would cover the warning.
+        if (AboutDialog.instance !== null) {
+            AboutDialog.instance.onClosed = showCanvasNoiseWarning;
+        } else {
+            showCanvasNoiseWarning();
+        }
     } catch (error) {
         console.error("Could not start paint.js", error);
     } finally {
