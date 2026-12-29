@@ -312,9 +312,11 @@ class DocumentIO {
     static async openFilePicker() {
         if (typeof window.showOpenFilePicker === "function") {
             try {
+                const startOptions = await PickerDirectoryStore.getStartOptions();
                 let handles;
                 try {
                     handles = await window.showOpenFilePicker({
+                        ...startOptions,
                         multiple: true,
                         types: [{
                             description: "Images",
@@ -327,7 +329,7 @@ class DocumentIO {
                                 "image/avif": [".avif"],
                                 "image/tiff": [".tif", ".tiff"],
                                 "application/octet-stream": [
-                                    ".pdn", ".jxl", ".heic", ".heif", ".dds",
+                                    ".pdn", ".ora", ".jxl", ".heic", ".heif", ".dds",
                                     ".tga", ".jxr", ".wdp", ".wmp", ...PluginFileTypes.openExtensions()
                                 ]
                             }
@@ -339,6 +341,9 @@ class DocumentIO {
                         throw error;
                     }
                     handles = await window.showOpenFilePicker({multiple: true});
+                }
+                if (handles.length > 0) {
+                    await PickerDirectoryStore.remember(handles[0]);
                 }
                 const files = [];
                 for (const handle of handles) {
@@ -363,7 +368,7 @@ class DocumentIO {
         const input = document.createElement("input");
         input.type = "file";
         input.accept = "image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,image/heic,image/tiff," +
-            ".jxl,.heif,.dds,.tif,.tiff,.tga,.jxr,.wdp,.wmp,.pdn,application/json," + PluginFileTypes.openExtensions().join(",");
+            ".jxl,.heif,.dds,.tif,.tiff,.tga,.jxr,.wdp,.wmp,.pdn,.ora,application/json," + PluginFileTypes.openExtensions().join(",");
         input.multiple = true;
         input.onchange = () => this.openFiles(Array.from(input.files || []));
         input.click();
@@ -377,7 +382,7 @@ class DocumentIO {
         const input = document.createElement("input");
         input.type = "file";
         input.accept = "image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,image/heic,image/tiff," +
-            ".jxl,.heif,.dds,.tif,.tiff,.tga,.jxr,.wdp,.wmp,.pdn,application/json," + PluginFileTypes.openExtensions().join(",");
+            ".jxl,.heif,.dds,.tif,.tiff,.tga,.jxr,.wdp,.wmp,.pdn,.ora,application/json," + PluginFileTypes.openExtensions().join(",");
         input.multiple = true;
         input.onchange = async () => {
             for (const file of Array.from(input.files || [])) {
@@ -488,8 +493,9 @@ class DocumentIO {
             try {
                 if (file.name.toLowerCase().endsWith(".pdn")) {
                     await this.openPdn(file);
-                }
-                else {
+                } else if (OraDocumentCodec.isOraFile(file)) {
+                    await this.openOra(file);
+                } else {
                     await this.openImage(file);
                 }
             } catch (error) {
@@ -597,10 +603,16 @@ class DocumentIO {
 
     static async addFileAsLayer(file) {
         let pluginType = PluginFileTypes.forFile(file);
-        if (file.name.toLowerCase().endsWith(".pdn") || pluginType) {
-            const data = pluginType
-                ? PluginFileTypes.toWorkspaceData(await PluginFileTypes.decode(file, pluginType))
-                : await this.readPdn(file);
+        let isOra = OraDocumentCodec.isOraFile(file);
+        if (file.name.toLowerCase().endsWith(".pdn") || isOra || pluginType) {
+            let data;
+            if (pluginType) {
+                data = PluginFileTypes.toWorkspaceData(await PluginFileTypes.decode(file, pluginType));
+            } else if (isOra) {
+                data = await OraDocumentCodec.decode(new Uint8Array(await file.arrayBuffer()));
+            } else {
+                data = await this.readPdn(file);
+            }
             let workspace = this.app.getActiveDocumentWorkspace();
             if (workspace === null) {
                 await this.createWorkspaceFromPdnData(data, file.name, this.getLocalFilePath(file));
@@ -699,9 +711,11 @@ class DocumentIO {
             ? workspace.getFilePath()
             : null;
         if (handle === null && localFilePath === null && typeof window.showSaveFilePicker === "function") {
+            const startOptions = await PickerDirectoryStore.getStartOptions();
             try {
                 try {
                     handle = await window.showSaveFilePicker({
+                        ...startOptions,
                         suggestedName: baseName,
                         types: [{description: format.name, accept: {[format.mime]: extensions}}]
                     });
@@ -712,6 +726,7 @@ class DocumentIO {
                     }
                     handle = await window.showSaveFilePicker({suggestedName: baseName});
                 }
+                await PickerDirectoryStore.remember(handle);
             } catch (error) {
                 if (error.name === "AbortError") {
                     return false;
@@ -780,6 +795,9 @@ class DocumentIO {
     static async encodeWorkspace(workspace, formatId, options = {}) {
         if (formatId === "pdn") {
             return this.serializePdn(workspace);
+        }
+        if (formatId === "ora") {
+            return OraDocumentCodec.encode(workspace);
         }
         if (formatId.startsWith("plugin.")) {
             let type = PluginFileTypes.definitions.get(formatId);
@@ -855,6 +873,16 @@ class DocumentIO {
 
     static async openPdn(file) {
         const data = await this.readPdn(file);
+        return this.createWorkspaceFromPdnData(
+            data,
+            file.name,
+            this.getLocalFilePath(file),
+            this.openedFileHandles.get(file) || null
+        );
+    }
+
+    static async openOra(file) {
+        const data = await OraDocumentCodec.decode(new Uint8Array(await file.arrayBuffer()));
         return this.createWorkspaceFromPdnData(
             data,
             file.name,
@@ -1355,8 +1383,8 @@ class DocumentIO {
             canvas.getContext("2d", {willReadFrequently: true}).drawImage(source, 0, 0);
         }
 
-        const pixels = canvas.getContext("2d", {willReadFrequently: true})
-            .getImageData(0, 0, width, height).data;
+        const pixels = CanvasReader.getImageData(
+            canvas.getContext("2d", {willReadFrequently: true}), 0, 0, width, height).data;
         if (globalThis.crypto?.subtle !== undefined) {
             const digest = await globalThis.crypto.subtle.digest("SHA-256", pixels);
             return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -1493,7 +1521,7 @@ class DocumentIO {
         linearCanvas.height = source.height;
         const linearContext = linearCanvas.getContext("2d", {willReadFrequently: true});
         linearContext.drawImage(source, 0, 0);
-        const sourcePixels = linearContext.getImageData(0, 0, source.width, source.height);
+        const sourcePixels = CanvasReader.getImageData(linearContext, 0, 0, source.width, source.height);
         const toLinear = new Uint8Array(256);
         const toSrgb = new Uint8Array(256);
         for (let value = 0; value < 256; ++value) {
@@ -1513,7 +1541,7 @@ class DocumentIO {
         linearContext.putImageData(sourcePixels, 0, 0);
         context.drawImage(linearCanvas, 0, 0, source.width, source.height, 0, 0, width, height);
 
-        const resized = context.getImageData(0, 0, width, height);
+        const resized = CanvasReader.getImageData(context, 0, 0, width, height);
         for (let offset = 0; offset < resized.data.length; offset += 4) {
             resized.data[offset] = toSrgb[resized.data[offset]];
             resized.data[offset + 1] = toSrgb[resized.data[offset + 1]];

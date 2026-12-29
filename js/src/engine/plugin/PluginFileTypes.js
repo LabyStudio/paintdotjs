@@ -18,7 +18,7 @@ class PluginFileTypes {
     static maximumPixels = 64 * 1024 * 1024;
     static maximumBytes = 256 * 1024 * 1024;
     static reservedExtensions = new Set([
-        ".pdn", ".png", ".jpg", ".jpeg", ".jpe", ".jxl", ".avif", ".heic", ".heif", ".webp",
+        ".pdn", ".ora", ".png", ".jpg", ".jpeg", ".jpe", ".jxl", ".avif", ".heic", ".heif", ".webp",
         ".dds", ".tif", ".tiff", ".gif", ".bmp", ".tga", ".jxr", ".wdp", ".wmp",
         ".js", ".paintjs", ".dll", ".zip", ".ttf", ".otf", ".woff", ".woff2"
     ]);
@@ -180,12 +180,12 @@ class PluginFileTypes {
             for (let i = 0; i < model.getLayers().getLayerCount(); ++i) {
                 let layer = model.getLayers().getAt(i);
                 layers.push({...layer.properties,
-                    data: layer.getSurface().context.getImageData(0, 0, width, height).data});
+                    data: CanvasReader.getImageData(layer.getSurface().context, 0, 0, width, height).data});
             }
         } else {
             workspace.updateComposition();
-            layers.push({name: "Background", data: workspace.getCompositionSurface().getCanvas()
-                .getContext("2d").getImageData(0, 0, width, height).data});
+            layers.push({name: "Background", data: CanvasReader.getImageData(
+                workspace.getCompositionSurface().getCanvas().getContext("2d"), 0, 0, width, height).data});
         }
         return {width, height, resolution: DocumentIO.getDocumentResolution(model),
             activeLayer: preserveLayers ? Math.max(0, workspace.getActiveLayerIndex()) : 0, layers};

@@ -14,7 +14,7 @@
 
 import './languages'
 import {deserialize as deserializeNrbf} from 'ms-nrbf-js'
-import {unzipSync} from 'fflate'
+import {unzipSync, zipSync} from 'fflate'
 
 let portableImageCodecPromise = null;
 const getPortableImageCodec = () => {
@@ -31,8 +31,12 @@ window.portableImageCodec = {
 };
 
 window.PDJVERSION = PDJVERSION;
-window.PDJDISTRIBUTION = PDJDISTRIBUTION;
+// The desktop preload script already sets its own distribution, which is null for
+// packages without a label. Only label the page when nothing has set one.
+if (window.PDJDISTRIBUTION === undefined) {
+    window.PDJDISTRIBUTION = PDJDISTRIBUTION;
+}
 window.Nrbf = {
     deserialize: deserializeNrbf
 };
-window.ZipArchive = {unzipSync};
+window.ZipArchive = {unzipSync, zipSync};

@@ -146,7 +146,7 @@ class MagicWandTool extends Tool {
         selection.restore(this.baseSelectionData);
         const stencil = new BitVector2D(surface.width, surface.height);
         if (x >= 0 && y >= 0 && x < surface.width && y < surface.height) {
-            const image = surface.context.getImageData(0, 0, surface.width, surface.height).data;
+            const image = CanvasReader.getImageData(surface.context, 0, 0, surface.width, surface.height).data;
             const start = (y * surface.width + x) * 4;
             const target = [image[start], image[start + 1], image[start + 2], image[start + 3]];
             const tolerance = this.getToleranceThreshold();

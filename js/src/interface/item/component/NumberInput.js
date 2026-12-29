@@ -45,6 +45,7 @@ class NumberInput {
             }
 
             this.enableKeyboardStepping(input);
+            this.enableWheelStepping(wrapper, input);
             wrapper.append(input, buttons);
         }
         input._numberInputWrapper = wrapper;
@@ -59,36 +60,12 @@ class NumberInput {
         button.tabIndex = -1;
         button.setAttribute("aria-label", label);
 
-        let repeatDelay = null;
-        let repeatInterval = null;
-        const stopRepeating = () => {
-            if (repeatDelay !== null) {
-                clearTimeout(repeatDelay);
+        HoldRepeat.attach(button, () => this.stepInput(input, direction), event => {
+            // Focusing the field from a touch would open the on-screen keyboard.
+            if (event.pointerType === "mouse") {
+                input.focus({preventScroll: true});
             }
-            if (repeatInterval !== null) {
-                clearInterval(repeatInterval);
-            }
-            repeatDelay = null;
-            repeatInterval = null;
-        };
-        const step = () => {
-            this.stepInput(input, direction);
-        };
-        button.onpointerdown = event => {
-            if (event.button !== 0 || input.disabled || input.readOnly) {
-                return;
-            }
-            event.preventDefault();
-            button.setPointerCapture(event.pointerId);
-            input.focus({preventScroll: true});
-            step();
-            repeatDelay = setTimeout(() => {
-                repeatInterval = setInterval(step, 65);
-            }, 400);
-        };
-        button.onpointerup = button.onpointercancel = stopRepeating;
-        button.onlostpointercapture = stopRepeating;
-        button.onclick = event => event.preventDefault();
+        });
         return button;
     }
 
@@ -113,6 +90,48 @@ class NumberInput {
                 customStep(direction);
             }
         });
+    }
+
+    // Like Paint.NET's (WinForms) number fields: scrolling over the input
+    // steps its value without focusing it. Small touchpad deltas add up to one
+    // mouse wheel notch before each step.
+    static enableWheelStepping(wrapper, input, customStep = null) {
+        if (input._numberInputWheelStepping) {
+            return;
+        }
+        input._numberInputWheelStepping = true;
+        const notch = 100;
+        let accumulated = 0;
+        wrapper.addEventListener("wheel", event => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.buttons !== 0
+                || input.disabled || input.readOnly || event.deltaY === 0) {
+                return;
+            }
+            event.preventDefault();
+
+            let delta = event.deltaY;
+            if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+                delta *= notch / 3;
+            } else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+                delta *= notch;
+            }
+            if (Math.sign(delta) !== Math.sign(accumulated)) {
+                accumulated = 0;
+            }
+            accumulated += delta;
+
+            let steps = Math.trunc(accumulated / notch);
+            accumulated -= steps * notch;
+            // Scrolling up (negative deltaY) increases the value.
+            let direction = steps < 0 ? 1 : -1;
+            for (let i = 0; i < Math.abs(steps); i++) {
+                if (customStep === null) {
+                    this.stepInput(input, direction);
+                } else {
+                    customStep(direction);
+                }
+            }
+        }, {passive: false});
     }
 
     static stepInput(input, direction) {

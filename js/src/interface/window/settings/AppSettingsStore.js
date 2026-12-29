@@ -51,7 +51,7 @@ class AppSettingsStore {
         dialogs: {},
         fileTypes: {saveOptions: {}},
         pen: {pointerInput: true},
-        graphics: {hardwareAcceleration: true, renderingDevice: "auto"},
+        graphics: {hardwareAcceleration: true, renderingDevice: "auto", canvasNoiseWarning: true},
         colorManagement: {advancedColor: false},
         updates: {automatic: true, prerelease: false}
     };

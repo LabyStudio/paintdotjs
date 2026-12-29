@@ -756,7 +756,7 @@ class PreviewShapeTool extends DrawingTool {
         if (aliasedCanvas !== null) {
             const x = dirtyBounds.getLeft();
             const y = dirtyBounds.getTop();
-            const pixels = context.getImageData(x, y, dirtyBounds.getWidth(), dirtyBounds.getHeight());
+            const pixels = CanvasReader.getImageData(context, x, y, dirtyBounds.getWidth(), dirtyBounds.getHeight());
             // Convert antialiased path coverage into a bi-level mask. Keep
             // the selected color's opacity: thresholding against 128 would
             // erase every aliased line drawn with less than 50% opacity.

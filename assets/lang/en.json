@@ -202,6 +202,16 @@
             "text": "Center"
         }
     },
+    "canvasNoiseDialog": {
+        "dontShowAgain": {
+            "text": "Don't show this again"
+        },
+        "message": {
+            "problem": "To prevent fingerprinting, your browser slightly changes the pixels that paint.js reads from an image. This can leave stray dots in your image while you edit or save it.",
+            "changeBrowserSetting": "To fix this, change the setting for your browser, then reload the page:\n• Brave: turn off \"Block fingerprinting\" in Shields\n• Chromium: disable \"fingerprinting-canvas-image-data-noise\" in chrome://flags\n• Firefox: allow canvas access for this website, or turn off \"privacy.resistFingerprinting\" in about:config",
+            "enableWebGl": "paint.js can avoid this with WebGL, but WebGL is turned off or not available. Turn on WebGL or hardware acceleration in your browser, then reload the page."
+        }
+    },
     "canvasSizeAction": {
         "name": "Canvas Size"
     },
@@ -2865,6 +2875,13 @@
                     "notSupported": "⚠️ Hardware acceleration is not supported. A GPU with full DirectX 11 support is required."
                 }
             },
+            "paintJsSpecific": {
+                "displayName": "paint.js specific",
+                "canvasNoiseWarning": {
+                    "description": "Warn at startup if the browser changes image pixels",
+                    "footnote": "Some browsers do this to prevent fingerprinting, which can leave stray dots in images."
+                }
+            },
             "renderingGpuChoice": {
                 "description": "This selects the GPU used for tools, adjustments, and effects. Choosing the CPU for rendering will significantly reduce performance and is not recommended except for troubleshooting purposes.",
                 "displayName": "Rendering Device"
@@ -3621,6 +3638,41 @@
             },
             "incrementButton": {
                 "toolTipText": "Increase hardness by 1%\r\nHold Ctrl to increase by 5%"
+            }
+        },
+        "hotKey": {
+            "decrementBrushSize": {
+                "text": "Decrease brush size"
+            },
+            "decrementBrushSizeBy5": {
+                "text": "Decrease brush size by 5"
+            },
+            "incrementBrushSize": {
+                "text": "Increase brush size"
+            },
+            "incrementBrushSizeBy5": {
+                "text": "Increase brush size by 5"
+            },
+            "nextShape": {
+                "text": "Next shape"
+            },
+            "previousShape": {
+                "text": "Previous shape"
+            },
+            "swapUserColors": {
+                "text": "Swap colors"
+            },
+            "togglePenDashStyle": {
+                "text": "Toggle dash type for line style"
+            },
+            "togglePenEndCap": {
+                "text": "Toggle end cap for line style"
+            },
+            "togglePenStartCap": {
+                "text": "Toggle start cap for line style"
+            },
+            "toggleWhichUserColor": {
+                "text": "Switch between primary and secondary color"
             }
         },
         "inputPathSmoothingSplitButton": {

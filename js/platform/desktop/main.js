@@ -12,7 +12,7 @@
  * Licensed under LICENSE.md. See NOTICE.md for full attribution.
  */
 
-const {app, autoUpdater: nativeAutoUpdater, BrowserWindow, Menu, clipboard, ipcMain, net, protocol, screen} = require('electron');
+const {app, autoUpdater: nativeAutoUpdater, BrowserWindow, Menu, clipboard, ipcMain, net, protocol, screen, shell} = require('electron');
 const {setupTitlebar} = require('custom-electron-titlebar/main');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -140,7 +140,7 @@ app.on('before-quit', () => {
 // its executable inside /tmp/.mount_*. Only paths with document extensions we
 // actually support should ever reach the renderer as files to open.
 const supportedDocumentExtensions = new Set([
-    '.pdn', '.png', '.jpg', '.jpeg', '.jpe', '.webp', '.gif', '.bmp',
+    '.pdn', '.ora', '.png', '.jpg', '.jpeg', '.jpe', '.webp', '.gif', '.bmp',
     '.tif', '.tiff', '.jxl', '.avif', '.heic', '.heif', '.dds', '.tga',
     '.jxr', '.wdp', '.wmp', '.json'
 ]);
@@ -262,6 +262,18 @@ function createWindow() {
         }
     });
     developmentPluginHost?.attach(mainWindow);
+
+    // Web links belong in the default browser. Other windows, such as the blank
+    // print window and bundled license files, still open inside the app.
+    mainWindow.webContents.setWindowOpenHandler(({url}) => {
+        if (/^https?:/i.test(url)) {
+            shell.openExternal(url).catch(error => {
+                console.error(`Could not open ${url}`, error);
+            });
+            return {action: 'deny'};
+        }
+        return {action: 'allow'};
+    });
 
     Menu.setApplicationMenu(null);
     const startupParameters = new URLSearchParams();

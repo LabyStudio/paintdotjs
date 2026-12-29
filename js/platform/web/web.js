@@ -50,3 +50,24 @@ const getObjectStore = async (mode) => {
     const transaction = instance.transaction([indexedDBStoreName], mode);
     return transaction.objectStore(indexedDBStoreName);
 }
+
+// Browsers may delete the offline files, fonts and plugins of a site when disk
+// space runs low, unless the site asks to keep them. Only the installed app
+// asks, because Firefox shows a permission prompt for it.
+const requestPersistentStorage = async () => {
+    if (typeof navigator.storage?.persist !== 'function') {
+        return;
+    }
+    try {
+        if (!await navigator.storage.persisted()) {
+            await navigator.storage.persist();
+        }
+    } catch (error) {
+        console.warn('Could not request persistent storage', error);
+    }
+}
+
+if (!window.matchMedia('(display-mode: browser)').matches) {
+    void requestPersistentStorage();
+}
+window.addEventListener('appinstalled', () => void requestPersistentStorage());

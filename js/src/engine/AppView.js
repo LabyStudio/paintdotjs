@@ -50,7 +50,11 @@ class AppView {
         this.cursorImages = new Map();
         this.cursorRequest = 0;
         this.cursorState = {type: "css", value: "default"};
-        this.temporaryPanCursorState = null;
+        // Pan mode lasts while Space or the middle mouse button is held. The
+        // active tool receives no input until it ends.
+        this.panMode = false;
+        this.panPointerDown = false;
+        this.panOldCursorState = null;
 
         this.gridVisible = typeof AppSettingsStore !== "undefined"
             && AppSettingsStore.get("workspace.showPixelGrid", false) === true;
@@ -82,7 +86,7 @@ class AppView {
     }
 
     initialize() {
-        // Pseudo pan tool instance for middle mouse click pan
+        // Pseudo pan tool instance for panning with Space or the middle mouse button
         this.panTool = ToolType.PAN.create();
 
         this.updateCanvasBounds();
@@ -124,11 +128,25 @@ class AppView {
                     return;
                 }
 
-                // Handle mouse wheel zoom
+                // Handle mouse wheel and trackpad pinch zoom
                 let delta = event.deltaY;
+                if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+                    delta *= 100 / 3;
+                } else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+                    delta *= 100;
+                }
+
+                // Browsers report a trackpad pinch as Ctrl+wheel events whose
+                // deltaY is -100 * ln(scale), so exp(-deltaY / 100) restores
+                // the pinch scale. A mouse wheel notch reports a much larger
+                // delta (about 100), so each event is limited to a 10% step
+                // to keep wheel zoom at its previous speed.
+                const maxDelta = 100 * Math.log(1.1);
+                delta = Utility.clamp(delta, -maxDelta, maxDelta);
+
                 let activeDocumentWorkspace = this.getActiveDocumentWorkspace();
                 if (activeDocumentWorkspace !== null) {
-                    let zoom = activeDocumentWorkspace.getZoom() - delta * activeDocumentWorkspace.getZoom() / 1000;
+                    let zoom = activeDocumentWorkspace.getZoom() * Math.exp(-delta / 100);
                     if (zoom < 0.01) {
                         zoom = 0.01; // Limit zoom to 1%
                     }
@@ -497,15 +515,26 @@ class AppView {
             documentWorkspace.setViewPosition(this.getViewX(), this.getViewY());
         });
 
-        window.addEventListener("blur", () => this.updateModifierKeys());
+        const releaseHeldKeys = () => {
+            this.updateModifierKeys();
+            this.leavePanMode();
+        };
+        window.addEventListener("blur", releaseHeldKeys);
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) {
-                this.updateModifierKeys();
+                releaseHeldKeys();
             }
         });
         // Read the current modifiers even when an input or dialog handles the key.
         window.addEventListener("keydown", event => this.updateModifierKeys(event), true);
-        window.addEventListener("keyup", event => this.updateModifierKeys(event), true);
+        window.addEventListener("keyup", event => {
+            this.updateModifierKeys(event);
+            if (event.code === "Space" && this.panMode) {
+                // Do not let the release click a focused button.
+                event.preventDefault();
+                this.leavePanMode();
+            }
+        }, true);
 
         window.addEventListener('keydown', event => {
             // Keep native editing and clipboard shortcuts inside text controls and
@@ -518,7 +547,7 @@ class AppView {
             const selection = window.getSelection();
             const hasSelectedText = selection !== null && !selection.isCollapsed
                 && selection.toString().length > 0;
-            const normalizedKey = String(event.key).toLowerCase();
+            const normalizedKey = String(ShortcutKey.keyFromEvent(event)).toLowerCase();
             const isNativeSelectionShortcut = hasSelectedText
                 && (event.ctrlKey || event.metaKey)
                 && ["a", "c", "x"].includes(normalizedKey);
@@ -544,7 +573,14 @@ class AppView {
                 return;
             }
 
-            ActionRegistry.dispatch(event);
+            if (ActionRegistry.dispatch(event)) {
+                return;
+            }
+
+            // Like Paint.NET, hold Space to pan with any tool.
+            if (event.code === "Space" && !this.pointerDown) {
+                this.enterPanMode();
+            }
         });
     }
 
@@ -560,7 +596,49 @@ class AppView {
         this.controlKeyDown = control;
         this.shiftKeyDown = shift;
         this.altKeyDown = alt;
+        if (!this.panMode) {
+            this.onModifierKeysChanged();
+        }
+    }
+
+    canPan() {
+        const documentWorkspace = this.getActiveDocumentWorkspace();
+        return documentWorkspace !== null && !documentWorkspace.isZoomToWindow();
+    }
+
+    enterPanMode() {
+        if (this.panMode || this.getActiveDocumentWorkspace() === null) {
+            return;
+        }
+        this.panMode = true;
+        this.panOldCursorState = this.cursorState;
+        if (this.canPan()) {
+            this.setCursorImg("hand_open_cursor");
+        } else {
+            this.setCursor("not-allowed");
+        }
+    }
+
+    leavePanMode() {
+        if (!this.panMode) {
+            return;
+        }
+        this.panMode = false;
+        this.panTool.onMouseUp();
+
+        const cursorState = this.panOldCursorState;
+        this.panOldCursorState = null;
+        if (cursorState.type === "image") {
+            this.setCursorImg(cursorState.value);
+        } else {
+            this.setCursor(cursorState.value);
+        }
+
+        // The tool missed modifier changes and pointer moves in the meantime.
         this.onModifierKeysChanged();
+        if (!this.panPointerDown) {
+            this.onMouseMove(this.lastMouseX, this.lastMouseY);
+        }
     }
 
     isInViewportClientArea(clientX, clientY) {
@@ -760,7 +838,7 @@ class AppView {
                 canvas.height = image.naturalHeight;
                 const context = canvas.getContext("2d");
                 context.drawImage(image, 0, 0);
-                const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+                const pixels = CanvasReader.getImageData(context, 0, 0, canvas.width, canvas.height);
                 let hotspotX = null;
                 let hotspotY = null;
 
@@ -849,7 +927,7 @@ class AppView {
         const activeTool = this.getActiveTool();
         if (!enabled || elapsedSeconds <= 0 || documentWorkspace === null
             || documentWorkspace.isZoomToWindow() || activeTool === null
-            || !activeTool.isActive() || this.panTool.isTracking()) {
+            || !activeTool.isActive() || this.panPointerDown) {
             return false;
         }
 
@@ -926,10 +1004,18 @@ class AppView {
         if (documentWorkspace !== null) {
             let position = this.toToolDocumentPosition(documentWorkspace, mouseX, mouseY);
 
-            // Handle mouse down for middle mouse click pan
+            // Handle mouse down for middle mouse click and Space pan
             if (button === MouseButton.MIDDLE) {
-                this.temporaryPanCursorState = Object.assign({}, this.cursorState);
-                return this.panTool.onMouseDown(position.getX(), position.getY(), button);
+                this.enterPanMode();
+            }
+            if (this.panMode) {
+                this.panPointerDown = true;
+                if (this.canPan()) {
+                    this.lastMouseX = mouseX;
+                    this.lastMouseY = mouseY;
+                    this.panTool.onMouseDown(position.getX(), position.getY(), button);
+                }
+                return true;
             }
 
             if (this.onDocumentMouseDown(position.getX(), position.getY(), button, documentWorkspace,
@@ -948,9 +1034,12 @@ class AppView {
         if (documentWorkspace !== null) {
             let position = this.toToolDocumentPosition(documentWorkspace, mouseX, mouseY);
 
-            // Handle mouse move for middle mouse click pan
-            if (this.panTool.isTracking()) {
-                return this.panTool.onMouseMove(position.getX(), position.getY());
+            // Handle mouse move for middle mouse click and Space pan. A press
+            // that began as a pan never reaches the tool, even if Space is
+            // released before the button.
+            if (this.panMode || this.panPointerDown) {
+                this.panTool.onMouseMove(position.getX(), position.getY());
+                return true;
             }
 
             if (this.onDocumentMouseMove(position.getX(), position.getY(), documentWorkspace,
@@ -962,24 +1051,19 @@ class AppView {
     }
 
     onMouseUp(mouseX, mouseY, button, input = null) {
+        // Handle mouse up for middle mouse click and Space pan
+        if (this.panPointerDown) {
+            this.panPointerDown = false;
+            this.panTool.onMouseUp(mouseX, mouseY, button);
+            if (button === MouseButton.MIDDLE) {
+                this.leavePanMode();
+            }
+            return true;
+        }
+
         let documentWorkspace = this.getActiveDocumentWorkspace();
         if (documentWorkspace !== null) {
             let position = this.toToolDocumentPosition(documentWorkspace, mouseX, mouseY);
-
-            // Handle mouse up for active tool
-            if (this.panTool.isTracking()) {
-                const handled = this.panTool.onMouseUp(position.getX(), position.getY(), button);
-                const cursorState = this.temporaryPanCursorState;
-                this.temporaryPanCursorState = null;
-                if (handled && cursorState !== null) {
-                    if (cursorState.type === "image") {
-                        this.setCursorImg(cursorState.value);
-                    } else {
-                        this.setCursor(cursorState.value);
-                    }
-                }
-                return handled;
-            }
 
             if (this.onDocumentMouseUp(position.getX(), position.getY(), button, documentWorkspace,
                 this.toDocumentPointerInput(documentWorkspace, input))) {
@@ -1097,6 +1181,10 @@ class AppView {
 
     isRulersVisible() {
         return this.getActiveDocumentWorkspace() !== null && this.rulersVisible;
+    }
+
+    isPointerDown() {
+        return this.pointerDown;
     }
 
     isControlKeyDown() {

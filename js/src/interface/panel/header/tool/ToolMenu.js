@@ -544,15 +544,19 @@ class ToolMenu extends StripPanel {
             input.className = "tool-size-input";
             input.value = type.getSetting(definition.key);
             const change = value => {
+                const previous = Number(type.getSetting(definition.key));
                 value = Utility.clamp(Number(value), definition.min, definition.max);
                 input.value = value;
                 this.updateSetting(type, definition.key, value);
+                return value !== previous;
             };
-            NumberInput.enableKeyboardStepping(input, direction => {
+            const step = direction => {
                 const entered = Number(input.value);
                 const value = Number.isFinite(entered) ? entered : Number(type.getSetting(definition.key));
                 change(value + direction * definition.step);
-            });
+            };
+            NumberInput.enableKeyboardStepping(input, step);
+            NumberInput.enableWheelStepping(input, input, step);
             input.oninput = () => {
                 if (input.value !== "" && Number.isFinite(Number(input.value))) {
                     this.updateSetting(type, definition.key,
@@ -562,7 +566,7 @@ class ToolMenu extends StripPanel {
             input.onchange = () => change(input.value || definition.min);
 
             // Decrease
-            control.appendChild(this.createImageButton("minus_button_icon.png", "Decrease " + sizeName,
+            control.appendChild(this.createStepButton("minus_button_icon.png", "Decrease " + sizeName,
                 () => change(Number(type.getSetting(definition.key)) - definition.step)));
 
             // Value
@@ -576,7 +580,7 @@ class ToolMenu extends StripPanel {
             }
 
             // Increase
-            control.appendChild(this.createImageButton("plus_button_icon.png", "Increase " + sizeName,
+            control.appendChild(this.createStepButton("plus_button_icon.png", "Increase " + sizeName,
                 () => change(Number(type.getSetting(definition.key)) + definition.step)));
         }
         return control;
@@ -652,18 +656,20 @@ class ToolMenu extends StripPanel {
                 fillValueLabel.textContent = text;
             };
             const change = value => {
+                const previous = Number(type.getSetting(definition.key));
                 value = Utility.clamp(Number(value), definition.min, definition.max);
                 input.value = value;
                 input.title = `${definition.label} ${value}`;
                 updateMeter(value);
                 this.updateSetting(type, definition.key, value);
+                return value !== previous;
             };
             input.oninput = () => change(input.value);
             control.append(
-                this.createImageButton("minus_button_icon.png", "Decrease " + definition.label,
+                this.createStepButton("minus_button_icon.png", "Decrease " + definition.label,
                     () => change(Number(type.getSetting(definition.key)) - definition.step)),
                 meter,
-                this.createImageButton("plus_button_icon.png", "Increase " + definition.label,
+                this.createStepButton("plus_button_icon.png", "Increase " + definition.label,
                     () => change(Number(type.getSetting(definition.key)) + definition.step))
             );
             updateMeter(Number(input.value));
@@ -789,6 +795,69 @@ class ToolMenu extends StripPanel {
         return control;
     }
 
+    getChoiceDefinition(key) {
+        let tool = this.app.getActiveTool();
+        if (tool === null) {
+            return null;
+        }
+        return this.getOptionDefinitions(tool.getType()).find(definition => definition.key === key
+            && (definition.kind === "iconChoice" || definition.kind === "shapeChoice")) || null;
+    }
+
+    hasOption(key) {
+        return this.getChoiceDefinition(key) !== null;
+    }
+
+    // Like clicking the option's split button (Paint.NET's CyclePenStartCap()
+    // etc.); shapes step in the order of the shape menu.
+    cycleOption(key, step) {
+        let definition = this.getChoiceDefinition(key);
+        if (definition === null) {
+            return;
+        }
+        let values = definition.groups
+            ? definition.groups.flatMap(group => group.values)
+            : definition.values.map(entry => entry[0]);
+        let type = this.app.getActiveTool().getType();
+        let index = Math.max(0, values.indexOf(type.getSetting(key)));
+        this.updateSetting(type, key, values[(index + step + values.length) % values.length]);
+        if (key !== "shape") {
+            this.renderOptions(this.app.getActiveTool());
+        }
+    }
+
+    getBrushSizeDefinition() {
+        let tool = this.app.getActiveTool();
+        if (tool === null) {
+            return null;
+        }
+        return this.getOptionDefinitions(tool.getType())
+            .find(definition => definition.kind === "size" && definition.key === "width") || null;
+    }
+
+    hasBrushSize() {
+        return this.getBrushSizeDefinition() !== null;
+    }
+
+    // Like Paint.NET's ToolConfigStrip.AddToBrushSize(): only tools that
+    // show a brush size in the toolbar are affected.
+    addToBrushSize(delta) {
+        let definition = this.getBrushSizeDefinition();
+        if (definition === null) {
+            return;
+        }
+        let type = this.app.getActiveTool().getType();
+        let value = Utility.clamp(Number(type.getSetting(definition.key)) + delta,
+            definition.min, definition.max);
+        this.updateSetting(type, definition.key, value);
+
+        let input = this.optionsElement?.querySelector(
+            ".tool-option[data-option-key=\"" + definition.key + "\"] .tool-size-input");
+        if (input) {
+            input.value = value;
+        }
+    }
+
     updateSetting(type, key, value) {
         type.setSetting(key, value);
         this.app.fire("app:tool_setting_changed", type, key, value);
@@ -893,6 +962,13 @@ class ToolMenu extends StripPanel {
         icon.src = "assets/icons/" + iconName;
         button.appendChild(icon);
         button.onclick = callback;
+        return button;
+    }
+
+    // A minus or plus button that keeps stepping while held.
+    createStepButton(iconName, title, step) {
+        const button = this.createImageButton(iconName, title, null);
+        HoldRepeat.attach(button, step);
         return button;
     }
 

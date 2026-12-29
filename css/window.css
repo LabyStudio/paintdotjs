@@ -1813,6 +1813,14 @@ html[data-color-scheme="dark"] img[data-asset-pack-source="built-in"][data-asset
     background: var(--color-window-background);
 }
 
+.task-dialog-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: auto;
+    font-size: 9pt;
+}
+
 .plugin-alert-dialog .task-dialog-choice {
     display: block;
     width: 82px;

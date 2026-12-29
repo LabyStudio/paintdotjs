@@ -204,21 +204,35 @@ class Item extends UIElement {
             element.setPointerCapture?.(event.pointerId);
         };
         element.onpointermove = event => {
-            if (event.pointerId === activePointerId) {
-                event.preventDefault();
-                onMouseMove(event.clientX, event.clientY, event.button);
+            if (event.pointerId !== activePointerId) {
+                return;
             }
+            // The release can get lost, for example when macOS switches focus
+            // or a window mid-drag. Without this check every later hover over
+            // the element would keep dragging (a color wheel kept following
+            // the mouse after it was released).
+            if (event.buttons === 0) {
+                activePointerId = null;
+                return;
+            }
+            event.preventDefault();
+            onMouseMove(event.clientX, event.clientY, event.button);
         };
         element.onpointerup = event => {
             if (event.pointerId !== activePointerId) {
                 return;
             }
             event.preventDefault();
-            onMouseUp(event.clientX, event.clientY, event.button);
-            element.releasePointerCapture?.(event.pointerId);
             activePointerId = null;
+            element.releasePointerCapture?.(event.pointerId);
+            onMouseUp(event.clientX, event.clientY, event.button);
         };
         element.onpointercancel = event => {
+            if (event.pointerId === activePointerId) {
+                activePointerId = null;
+            }
+        };
+        element.onlostpointercapture = event => {
             if (event.pointerId === activePointerId) {
                 activePointerId = null;
             }

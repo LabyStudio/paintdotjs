@@ -129,11 +129,7 @@ class ColorsForm extends Form {
             let swapColorsButton = document.createElement("img");
             swapColorsButton.id = "swapColorsButton";
             swapColorsButton.src = "assets/icons/swap_icon.png";
-            swapColorsButton.onclick = () => {
-                let temp = this.mainColor;
-                this.setMainColor(this.secondaryColor, "swap");
-                this.setSecondaryColor(temp, "swap");
-            };
+            swapColorsButton.onclick = () => this.swapUserColors();
             currentColors.appendChild(swapColorsButton)
 
             // Reset button
@@ -891,6 +887,16 @@ class ColorsForm extends Form {
     setSelectedIsPrimary(isPrimary, initiator = null) {
         this.selectedIsPrimary = isPrimary;
         this.updateElements(initiator);
+    }
+
+    toggleWhichUserColor() {
+        this.setSelectedIsPrimary(!this.selectedIsPrimary);
+    }
+
+    swapUserColors() {
+        let primary = this.mainColor;
+        this.setMainColor(this.secondaryColor, "swap");
+        this.setSecondaryColor(primary, "swap");
     }
 
     setExpanded(expanded) {

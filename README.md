@@ -26,6 +26,9 @@ I have been developing [paint.js](https://github.com/LabyStudio/paintdotjs) sinc
 
 Use paint.js directly at [paintjs.net](https://paintjs.net/). No installation is required.
 
+You can also install the website as an app that works offline: use the install button in the address
+bar of Chrome or Edge, or **Add to Home screen** on a phone or tablet.
+
 ### Arch Linux
 
 Install [`paintdotjs-bin`](https://aur.archlinux.org/packages/paintdotjs-bin) from the AUR with an
@@ -93,6 +96,7 @@ still some additions and limitations worth noting.
 | Format | Paint.NET open | Paint.NET save | paint.js open | paint.js save | Important differences |
 | --- | :---: | :---: | :---: | :---: | --- |
 | Paint.NET (`.pdn`) | Yes | Yes | Limited | Limited | paint.js supports bitmap layers and basic layer properties, with a maximum of 64 layers when saving. History, selections, plugin data, and some newer PDN features are not preserved. |
+| OpenRaster (`.ora`) | No | No | Yes | Yes | Layered format used by Pinta, MyPaint and Krita. Layer groups are merged into single layers, and the Reflect, Glow and Negation blend modes are saved as Normal. |
 | PNG | Yes | Yes | Yes | Yes | — |
 | JPEG (`.jpg`, `.jpeg`, `.jpe`) | Yes | Yes | Yes | Yes | — |
 | JPEG XL (`.jxl`) | Yes | Yes | Yes | Yes | — |

@@ -101,6 +101,19 @@ class TaskDialog {
                     const choices = document.createElement("div");
                     choices.className = "task-dialog-choices";
                     {
+                        // Checkbox
+                        if (options.checkbox) {
+                            let label = document.createElement("label");
+                            label.className = "task-dialog-checkbox";
+                            {
+                                let checkbox = document.createElement("input");
+                                checkbox.type = "checkbox";
+                                checkbox.onchange = () => options.checkbox.onChange(checkbox.checked);
+                                label.append(checkbox, document.createTextNode(options.checkbox.label));
+                            }
+                            choices.appendChild(label);
+                        }
+
                         for (const choice of options.choices || []) {
                             const button = document.createElement("button");
                             button.type = "button";

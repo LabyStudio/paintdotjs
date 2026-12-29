@@ -15,6 +15,7 @@
 class SaveImageDialog {
     static FORMATS = [
         {id: "pdn", name: "Paint.NET image", extension: ".pdn", mime: "application/x-paintdotnet", supportsLayers: true},
+        {id: "ora", name: "OpenRaster", extension: ".ora", mime: "image/openraster", supportsLayers: true},
         {id: "png", name: "PNG", extension: ".png", mime: "image/png"},
         {id: "jpeg", name: "JPEG", extension: ".jpg", extensions: [".jpg", ".jpeg", ".jpe"], mime: "image/jpeg", quality: 95},
         {id: "jxl", name: "JPEG XL", extension: ".jxl", mime: "image/jxl", quality: 90},
@@ -105,6 +106,7 @@ class SaveImageDialog {
                     : Number(persistedOptions[format.id]?.quality ?? format.quality)]));
             let mover = null;
             let closed = false;
+            let focusOkWhenReady = true;
             let timer = null;
             let resizeFrame = null;
             let generation = 0;
@@ -314,6 +316,12 @@ class SaveImageDialog {
                     previewHeading.label.textContent = (sourcePreview ? "Source preview, file size: " : "Preview, file size: ") + formatSize(blob.size);
                     status.textContent = "";
                     ok.disabled = false;
+                    // A disabled button cannot take focus, so OK only gets it once
+                    // the first preview is ready and the dialog is still untouched.
+                    if (focusOkWhenReady) {
+                        focusOkWhenReady = false;
+                        ok.focus({preventScroll: true});
+                    }
                 } catch (error) {
                     if (closed || ownGeneration !== generation) {
                         return;
@@ -358,9 +366,17 @@ class SaveImageDialog {
                 resolve(value);
             };
             const onKeyDown = event => {
+                focusOkWhenReady = false;
                 if (event.key === "Escape") {
                     event.preventDefault();
                     finish(null);
+                } else if (event.key === "Enter" && event.target === formatSelect) {
+                    // Lists do not submit their form on Enter. Submitting waits
+                    // for a preview that is still being rendered.
+                    event.preventDefault();
+                    if (!event.repeat) {
+                        dialog.requestSubmit();
+                    }
                 } else if ((event.ctrlKey || event.metaKey) && event.key === "0") {
                     event.preventDefault();
                     fitPreview();
@@ -401,6 +417,9 @@ class SaveImageDialog {
                     finish(null);
                 }
             };
+            dialog.addEventListener("pointerdown", () => {
+                focusOkWhenReady = false;
+            });
             dialog.onsubmit = async event => {
                 event.preventDefault();
                 if (timer !== null) {

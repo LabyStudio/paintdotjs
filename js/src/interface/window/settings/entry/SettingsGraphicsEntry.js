@@ -25,5 +25,11 @@ class SettingsGraphicsEntry extends SettingsEntry {
             disabled: true,
             note: "Rendering-device selection is not available to web applications."
         });
+
+        let key = "settingsDialog.graphics.paintJsSpecific.";
+        this.addSectionHeading(i18n(key + "displayName"));
+        this.addCheckbox(CanvasNoiseDialog.SETTING, i18n(key + "canvasNoiseWarning.description"), {
+            note: i18n(key + "canvasNoiseWarning.footnote")
+        });
     }
 }

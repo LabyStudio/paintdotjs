@@ -103,7 +103,7 @@ class ColorPickerTool extends Tool {
         const top = Math.max(0, y - radius);
         const right = Math.min(surface.width, x + radius + 1);
         const bottom = Math.min(surface.height, y + radius + 1);
-        const pixels = surface.context.getImageData(left, top, right - left, bottom - top).data;
+        const pixels = CanvasReader.getImageData(surface.context, left, top, right - left, bottom - top).data;
         let premultipliedRed = 0, premultipliedGreen = 0;
         let premultipliedBlue = 0, alpha = 0;
         const count = pixels.length / 4;

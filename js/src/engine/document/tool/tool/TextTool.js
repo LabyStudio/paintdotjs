@@ -287,7 +287,7 @@ class TextTool extends DrawingTool {
     }
 
     onEditorKeyDown(event) {
-        const normalizedKey = String(event.key).toLowerCase();
+        const normalizedKey = String(ShortcutKey.keyFromEvent(event)).toLowerCase();
         const eraseAction = typeof ActionRegistry === "undefined"
             ? null : ActionRegistry.get("menu.edit.eraseSelection");
         if (eraseAction !== null && eraseAction.matchesShortcutEvent(event)) {

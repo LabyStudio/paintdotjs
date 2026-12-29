@@ -17,6 +17,7 @@ class AboutDialog {
     constructor(welcome = false) {
         this.welcome = welcome;
         this.backdrop = null;
+        this.onClosed = null;
         this.dialog = null;
         this.dontShowAgain = null;
         this.dialogMover = null;
@@ -284,6 +285,9 @@ class AboutDialog {
         AboutDialog.instance = null;
         if (this.previousFocus !== null && typeof this.previousFocus.focus === "function") {
             this.previousFocus.focus();
+        }
+        if (this.onClosed !== null) {
+            this.onClosed();
         }
     }
 }

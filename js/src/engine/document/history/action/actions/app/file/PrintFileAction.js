@@ -1,0 +1,28 @@
+/*
+ * paint.js, an unofficial JavaScript port of Paint.NET 3.36.7
+ *
+ * Original Paint.NET source:
+ * Copyright (C) dotPDN LLC, Rick Brewster, and contributors.
+ *
+ * JavaScript port and port-specific changes:
+ * Copyright (C) 2024-present LabyStudio.
+ * https://github.com/LabyStudio
+ *
+ * The interface design and behavior target Paint.NET 5.2+.
+ * Licensed under LICENSE.md. See NOTICE.md for full attribution.
+ */
+
+class PrintFileAction extends FileAction {
+
+    constructor() {
+        super("print", "print", null, "Ctrl+P");
+    }
+
+    performAction(app) {
+        DocumentIO.printActive();
+    }
+
+    isActionExecutable(app) {
+        return app.getActiveDocumentWorkspace() !== null;
+    }
+}

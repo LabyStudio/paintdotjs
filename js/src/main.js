@@ -32,6 +32,12 @@ async function startPaintDotJs() {
         if (!skipWelcome) {
             WelcomeDialog.open();
         }
+        // The welcome dialog would cover the warning.
+        if (AboutDialog.instance !== null) {
+            AboutDialog.instance.onClosed = () => CanvasNoiseDialog.open();
+        } else {
+            CanvasNoiseDialog.open();
+        }
     } catch (error) {
         console.error("Could not start paint.js", error);
     } finally {
