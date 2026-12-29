@@ -50,6 +50,10 @@ class CanvasReader {
         return this.getMode() === this.MODE_UNRELIABLE;
     }
 
+    static isWebGlAvailable() {
+        return this.getGl() !== null;
+    }
+
     static getImageData(context, x, y, width, height) {
         if (this.usesWebGl()) {
             let pixels = this.readWebGl(context.canvas, x, y, width, height);
