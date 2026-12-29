@@ -189,14 +189,29 @@ if (!gotSingleInstanceLock) {
 } else {
     app.on('second-instance', (_event, argv) => {
         queueFiles(commandLineFiles(argv));
-        if (mainWindow) {
-            if (mainWindow.isMinimized()) {
-                mainWindow.restore();
-            }
-            mainWindow.show();
-            mainWindow.focus();
-        }
+        revealMainWindow();
     });
+}
+
+function revealMainWindow() {
+    if (!mainWindow) {
+        return;
+    }
+    if (mainWindow.isMinimized()) {
+        mainWindow.restore();
+    }
+    mainWindow.show();
+    mainWindow.focus();
+}
+
+// Wayland neither reports that a window is minimized nor lets it restore or
+// focus itself. Mapping the window again is the only way to bring it back.
+function remapUnfocusedWindow() {
+    if (!mainWindow || !closeDialogPending || mainWindow.isFocused()) {
+        return;
+    }
+    mainWindow.hide();
+    mainWindow.show();
 }
 
 function resolveAppRequest(requestUrl) {
@@ -368,6 +383,15 @@ ipcMain.on('resize-window-end', event => {
 ipcMain.on('desktop:close-dialog-ready', event => {
     if (mainWindow !== null && event.sender === mainWindow.webContents) {
         closeDialogReady = true;
+    }
+});
+ipcMain.on('desktop:close-dialog-open', event => {
+    if (mainWindow !== null && event.sender === mainWindow.webContents) {
+        // The taskbar can close a minimized window, which would hide the question.
+        revealMainWindow();
+        if (process.platform === 'linux') {
+            setTimeout(remapUnfocusedWindow, 300);
+        }
     }
 });
 ipcMain.on('desktop:quit', event => {

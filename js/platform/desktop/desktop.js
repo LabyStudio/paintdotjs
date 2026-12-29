@@ -142,6 +142,7 @@ ipcRenderer.on('desktop:request-close', async () => {
         if (dirtyWorkspaces.length === 0) {
             shouldClose = true;
         } else {
+            ipcRenderer.send('desktop:close-dialog-open');
             const choice = await DocumentIO.showUnsavedChangesDialog(dirtyWorkspaces);
             shouldClose = choice === 'discard'
                 || (choice === 'save' && await DocumentIO.saveAll());
