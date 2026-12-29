@@ -312,9 +312,11 @@ class DocumentIO {
     static async openFilePicker() {
         if (typeof window.showOpenFilePicker === "function") {
             try {
+                const startOptions = await PickerDirectoryStore.getStartOptions();
                 let handles;
                 try {
                     handles = await window.showOpenFilePicker({
+                        ...startOptions,
                         multiple: true,
                         types: [{
                             description: "Images",
@@ -339,6 +341,9 @@ class DocumentIO {
                         throw error;
                     }
                     handles = await window.showOpenFilePicker({multiple: true});
+                }
+                if (handles.length > 0) {
+                    await PickerDirectoryStore.remember(handles[0]);
                 }
                 const files = [];
                 for (const handle of handles) {
@@ -706,9 +711,11 @@ class DocumentIO {
             ? workspace.getFilePath()
             : null;
         if (handle === null && localFilePath === null && typeof window.showSaveFilePicker === "function") {
+            const startOptions = await PickerDirectoryStore.getStartOptions();
             try {
                 try {
                     handle = await window.showSaveFilePicker({
+                        ...startOptions,
                         suggestedName: baseName,
                         types: [{description: format.name, accept: {[format.mime]: extensions}}]
                     });
@@ -719,6 +726,7 @@ class DocumentIO {
                     }
                     handle = await window.showSaveFilePicker({suggestedName: baseName});
                 }
+                await PickerDirectoryStore.remember(handle);
             } catch (error) {
                 if (error.name === "AbortError") {
                     return false;
